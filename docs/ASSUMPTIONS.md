@@ -1,4 +1,6 @@
-# Phase 0 assumptions
+# Instiora assumptions
+
+## Phase 0
 
 - The requested `Instiora` workspace is a fresh repository for the phased implementation. The adjacent `Instiora ERP` checkout is a separate legacy project. No data or source migration is part of Phase 0.
 - One institute is configured per deployment through `TENANT_INSTITUTE_ID`. Tenant-aware collections and indexes support future tenant routing. Clients cannot select a tenant through a request field or header.
@@ -9,3 +11,13 @@
 - Phase 0 expects both portals and the API to share a browser origin in Compose. Native development uses each Vite server’s same-origin proxy. The portals share a browser session on the same hostname. The two API instances run the same code and share session and limiter state in MongoDB and Redis.
 - Attendance is undefined when no classes have a `Present` or `Absent` record. A missing percentage does not trigger a below-75% warning. Extra lectures have a separate attendance summary. Fees use integer minor currency units and reversals use positive amounts deducted from paid totals. The at-risk rule requires a measured attendance percentage below 75% and a positive pending balance.
 - The supplied Compose configuration is for localhost development with a single-node MongoDB replica set. Production requires an HTTPS ingress, private services with managed credentials, a persistent transaction-capable MongoDB deployment, a shared Redis instance, and an SMTP server.
+
+## Phase 1
+
+- A term has inclusive start and end dates. Administrators can change the range if it still covers all saved extra lectures, attendance, marks, and explicit enrollment or class boundaries. An earlier term start also has to preserve non-overlapping enrollment and class periods. The current term is the one with the latest start date among terms covering the institute's current date. Institute time uses `INSTITUTE_TIME_ZONE`, which defaults to `Asia/Kolkata`. Student views open on the current term by default. Their term picker lists terms in which they are enrolled.
+- An enrollment connects a student to a specific term, batch, and subject. Administrators maintain the current batch on the student's profile. Each enrollment keeps its original batch for academic history. A timetable slot assigns one teacher to that combination. Teachers access records for their assigned slots. Enrollments and recurring slots use an inclusive start and an optional exclusive end. A blank start follows the term's start date. A boundary change must preserve eligibility for previously saved attendance and marks. A student can have several non-overlapping enrollment periods for a subject in one term, including a later return to the same batch.
+- A regular slot recurs on a weekday while it is active. The weekly student timetable shows the schedule as of today for the current term, the first day for a future term, or the last day for a past term. Use day attendance to see the schedule on a specific earlier date. An extra lecture is a dated slot. A scheduled class without a saved attendance record appears as `NotMarked`. `NoLecture` records a scheduled class that did not take place. Dates without scheduled classes show an empty schedule.
+- Regular and extra attendance are reported separately. Subject warnings and the administrator's attendance chart use regular attendance. The batch percentage weights each marked student-class record equally.
+- A mark belongs to a student, slot, assessment title, and assessment date. The assessment date must fall within the term and the student's enrollment window. A recurring slot must also be active on that date. Editing the score or maximum updates that mark and records an audit entry when the value changes.
+- Students can update their mobile number and address. Administrators set enrollment, profile identifiers and guardian details. Academic account creation issues a temporary password and requires the recipient to change it at first sign-in.
+- The student notices panel reports that notices are unavailable until publication is implemented in Phase 2. The institute attendance dashboard uses attendance data from Phase 1. Fee balances, the at-risk list, and leave follow in Phase 2, and submissions follow in Phase 3.

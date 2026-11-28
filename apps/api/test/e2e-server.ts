@@ -2,6 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { Types } from 'mongoose';
+import { todayInTimeZone } from '../src/academics/access.js';
+import { createAcademicModels } from '../src/academics/models.js';
+import { hashPassword } from '../src/auth/crypto.js';
 import { seedDemoData } from '../src/cli/demo-data.js';
 import { parseEnv } from '../src/env.js';
 import { createAuthModels } from '../src/models/auth.js';
@@ -30,7 +33,27 @@ async function main() {
     try {
       const models = createAuthModels(connection);
       await models.initialize();
-      await seedDemoData(models, config.TENANT_INSTITUTE_ID, 'test');
+      await seedDemoData(models, config.TENANT_INSTITUTE_ID, 'test', config.INSTITUTE_TIME_ZONE);
+      const academics = createAcademicModels(connection);
+      const instituteId = config.TENANT_INSTITUTE_ID;
+      await models.User.create({
+        instituteId,
+        role: 'student',
+        username: 'e2e.other-student',
+        displayName: 'Jamie Das',
+        passwordHash: await hashPassword('InstioraSecondTest!23'),
+        mustChangePassword: false,
+      });
+      const demo = await models.User.findOne({ instituteId, username: 'demo.student' }).orFail();
+      const subject = await academics.Subject.findOne({ instituteId, code: 'DEMO-MA101' }).orFail();
+      const enrollment = await academics.Enrollment.findOne({ instituteId, studentId: demo._id, subjectId: subject._id }).orFail();
+      const priorYear = Number(todayInTimeZone(config.INSTITUTE_TIME_ZONE).slice(0, 4)) - 1;
+      const term = await academics.Term.create({
+        instituteId, name: 'Prior demo term', startsOn: `${priorYear}-01-01`, endsOn: `${priorYear}-12-31`,
+      });
+      await academics.Enrollment.create({
+        instituteId, termId: term._id, studentId: demo._id, subjectId: subject._id, batchId: enrollment.batchId,
+      });
     } finally {
       await connection.close();
     }

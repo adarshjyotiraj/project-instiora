@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import cors from 'cors';
-import express, { type ErrorRequestHandler, type Router } from 'express';
+import express, { type ErrorRequestHandler, type RequestHandler, type Router } from 'express';
 import mongoSanitize from 'express-mongo-sanitize';
 import { rateLimit, type Store } from 'express-rate-limit';
 import helmet from 'helmet';
@@ -12,6 +12,7 @@ import { AppError, handleErrors, notFound } from './errors.js';
 interface AppDependencies {
   config: ApiConfig;
   auth: Router;
+  academics?: Router;
   logger: Logger;
   checkReadiness: () => Promise<boolean>;
   createRateLimitStore: (kind: string) => Store;
@@ -95,17 +96,21 @@ export function createApp(deps: AppDependencies) {
   auth.post('/change-password', authLimiter('change-password', 12, 15 * 60_000));
   auth.post('/refresh', authLimiter('refresh', 120, 60_000));
   auth.use(express.json({ limit: '16kb', strict: true }));
-  auth.use((req, _res, next) => {
+  const rejectInvalidKeys: RequestHandler = (req, _res, next) => {
     // Express 5 exposes req.query through a getter. Inspect values without mutating it.
     if (mongoSanitize.has(req.body) || mongoSanitize.has(req.query)) {
       throw new AppError(400, 'INVALID_KEYS', 'The request contains unsupported field names.');
     }
     next();
-  });
+  };
+  auth.use(rejectInvalidKeys);
   auth.use(auditLoginRejection);
   auth.use(deps.auth);
 
   app.use('/api/auth', auth);
+  if (deps.academics) {
+    app.use('/api/academics', express.json({ limit: '32kb', strict: true }), rejectInvalidKeys, deps.academics);
+  }
   app.use(notFound);
   app.use(handleErrors(deps.captureError ?? (() => {})));
   return app;

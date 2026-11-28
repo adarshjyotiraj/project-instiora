@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import { Redis } from 'ioredis';
 import { RedisStore, type RedisReply } from 'rate-limit-redis';
 import { createApp } from './app.js';
+import { createAcademicModels } from './academics/models.js';
+import { createAcademicRouter } from './academics/router.js';
 import { createAuthRouter } from './auth/router.js';
 import type { ApiConfig } from './env.js';
 import { createAuthModels } from './models/auth.js';
@@ -40,20 +42,21 @@ export async function createRuntime(config: ApiConfig) {
   try {
     await redis.connect();
     const models = createAuthModels(connection);
-    await models.initialize();
+    const academics = createAcademicModels(connection);
+    await Promise.all([models.initialize(), academics.initialize()]);
+    const session = { models, instituteId: config.TENANT_INSTITUTE_ID, jwtSecret: config.JWT_SECRET };
 
     const mail = createPasswordResetMail(config, redis, logger);
     try {
       const auth = await createAuthRouter({
-        models,
-        instituteId: config.TENANT_INSTITUTE_ID,
-        jwtSecret: config.JWT_SECRET,
+        ...session,
         secureCookies: config.COOKIE_SECURE,
         sendPasswordReset: mail.send,
         onPasswordResetSendError: () => logger.warn('Could not queue password reset email'),
       });
       const app = createApp({
         config, auth, logger,
+        academics: createAcademicRouter({ ...session, academics, timeZone: config.INSTITUTE_TIME_ZONE }),
         checkReadiness: async () => {
           if (connection.readyState !== 1 || redis.status !== 'ready' || !connection.db) return false;
           const [mongo, redisResponse] = await Promise.all([

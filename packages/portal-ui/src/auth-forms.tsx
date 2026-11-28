@@ -146,7 +146,10 @@ export function ChangePassword({
         return (await authApi.changePassword(values)).user;
       }
     },
-    onSuccess: onSession,
+    onSuccess: (nextUser) => {
+      form.reset();
+      onSession(nextUser);
+    },
   });
   const { errors } = form.formState;
 
@@ -160,6 +163,7 @@ export function ChangePassword({
         {mutation.isError && (
           <ErrorNotice>{errorMessage(mutation.error, "Your password could not be changed. Try again.")}</ErrorNotice>
         )}
+        {mutation.isSuccess && <StatusNotice>Your password was updated.</StatusNotice>}
         <InputField
           {...form.register("currentPassword")}
           label="Current password"

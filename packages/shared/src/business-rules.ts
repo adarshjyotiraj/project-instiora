@@ -15,6 +15,10 @@ export function attendanceSummary(records: readonly AttendanceEntry[]) {
     if (record.status === 'Absent') counts.missed++;
   }
 
+  return attendanceSummaryFromCounts(regular, extra);
+}
+
+export function attendanceSummaryFromCounts(regular: AttendanceCounts, extra: AttendanceCounts) {
   return { ...calculatePercentage(regular), extra: calculatePercentage(extra) };
 }
 

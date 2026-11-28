@@ -1,6 +1,6 @@
 # Instiora
 
-Instiora is a college ERP with separate student and staff portals. Phase 0 provides the authentication and deployment foundation. See the [architecture](docs/ARCHITECTURE.md) and [assumptions](docs/ASSUMPTIONS.md) for the design and phase boundaries.
+Instiora is a college ERP with separate student and staff portals. Phase 1 adds academic setup, teacher attendance and marks, student academic views, and an institute attendance dashboard. See the [architecture](docs/ARCHITECTURE.md) and [assumptions](docs/ASSUMPTIONS.md) for phase boundaries.
 
 ## Local configuration
 
@@ -10,6 +10,8 @@ Copy `.env.example` to `.env` and paste the generated value into `JWT_SECRET`. B
 cp .env.example .env
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
+
+Set `INSTITUTE_TIME_ZONE` to the institute's IANA time zone. The default is `Asia/Kolkata`.
 
 ## Docker Compose
 
@@ -84,10 +86,19 @@ Run `docker compose exec api-1 node apps/api/dist/cli/seed.js` with Compose or `
 | Portal | Username | Password |
 | --- | --- | --- |
 | Student | `demo.student` | `InstioraStudentTest!23` |
-| Staff | `demo.admin` | `InstioraAdminTest!23` |
+| Staff, admin | `demo.admin` | `InstioraAdminTest!23` |
+| Staff, teacher | `demo.teacher` | `InstioraTeacherTest!23` |
 | Student, first sign-in requires a password change | `demo.first` | `InstioraFirstTest!23` |
 
 To test password reset with Mailpit, request a link for `student@instiora.test` from the student portal or `admin@instiora.test` from the staff portal.
+
+## Academic setup
+
+In the Staff Portal, open **Academics** as an administrator. Add a term, batch and subject, then create teacher and student accounts. Enroll each student in a subject for a term and batch. Add a timetable slot that assigns the teacher to that term, batch and subject.
+
+Set a first active date when adding an enrollment or recurring class that starts mid-term. Leave it blank to use the term's first day. To transfer a student, set the current enrollment's first inactive day and start the replacement on that date. A student can return to a previous batch with a new enrollment period. Attendance and marks already saved for an affected period constrain which dates can be changed. Earlier records remain available.
+
+Teachers can open **Classes** or today's schedule to record attendance, add an extra lecture, or enter marks. Students can review their own attendance, day attendance, timetable, marks, and profile. Attendance, timetable, and marks default to the current term, and the term picker lists the student's enrolled terms. The administrator's overview shows regular attendance and extra lecture totals for the selected term, with a batch chart and table.
 
 ## Checks
 

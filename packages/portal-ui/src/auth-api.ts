@@ -25,15 +25,22 @@ export class ApiError extends Error {
   }
 }
 
-async function authRequest<T>(
+export interface ApiRequestOptions {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: object;
+  signal?: AbortSignal;
+  headers?: Record<string, string>;
+}
+
+export async function apiRequest<T>(
   path: string,
-  method: "GET" | "POST",
-  body?: object,
+  { method = "GET", body, signal, headers }: ApiRequestOptions = {},
 ): Promise<T> {
-  const response = await fetch(`/api/auth/${path}`, {
+  const response = await fetch(path, {
     method,
+    signal,
     credentials: "same-origin",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
@@ -46,6 +53,10 @@ async function authRequest<T>(
     return undefined as T;
   }
   return (await response.json()) as T;
+}
+
+function authRequest<T>(path: string, method: "GET" | "POST", body?: object): Promise<T> {
+  return apiRequest<T>(`/api/auth/${path}`, { method, body });
 }
 
 export function errorMessage(error: unknown, fallback: string): string {
@@ -98,6 +109,35 @@ export async function restoreSession(): Promise<AuthUser | null> {
       error.status === 401 || (error.status === 403 && error.details?.code === "PASSWORD_LOGIN_DISABLED")
     )) {
       return null;
+    }
+    throw error;
+  }
+}
+
+export const academicSessionChangeEvent = "instiora-academic-session-changed";
+
+async function sendAcademicRequest<T>(user: AuthUser, path: string, options?: ApiRequestOptions): Promise<T> {
+  const request = () => apiRequest<T>(path, {
+    ...options,
+    headers: { ...options?.headers, "X-Instiora-Actor": `${user.id}:${user.role}` },
+  });
+  try {
+    return await request();
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.details?.code !== "UNAUTHENTICATED") throw error;
+    options?.signal?.throwIfAborted();
+    const restored = await restoreSession();
+    if (restored?.id !== user.id || restored.role !== user.role || restored.mustChangePassword) throw error;
+    return request();
+  }
+}
+
+export async function academicRequest<T>(user: AuthUser, path: string, options?: ApiRequestOptions): Promise<T> {
+  try {
+    return await sendAcademicRequest<T>(user, path, options);
+  } catch (error) {
+    if (error instanceof ApiError && ["SESSION_CHANGED", "UNAUTHENTICATED", "PASSWORD_CHANGE_REQUIRED"].includes(error.details?.code ?? "")) {
+      window.dispatchEvent(new Event(academicSessionChangeEvent));
     }
     throw error;
   }

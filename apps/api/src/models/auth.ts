@@ -51,9 +51,11 @@ interface RefreshToken {
 }
 
 export type AuditEvent =
+  | 'attendance_updated'
   | 'login'
   | 'login_failed'
   | 'logout'
+  | 'mark_updated'
   | 'password_change_failed'
   | 'password_changed'
   | 'password_reset'
@@ -63,6 +65,8 @@ interface AuditLog {
   instituteId: Types.ObjectId;
   event: AuditEvent;
   userId?: Types.ObjectId;
+  entityId?: Types.ObjectId;
+  studentId?: Types.ObjectId;
   occurredAt: Date;
   requestId?: string;
 }
@@ -134,6 +138,7 @@ const userSchema = new Schema<User>({
   resetExpiresAt: { type: Date, select: false },
 }, { collection: 'users', timestamps: true, strict: 'throw', autoIndex: true });
 userSchema.index({ instituteId: 1, username: 1 }, { unique: true });
+userSchema.index({ instituteId: 1, role: 1, displayName: 1, _id: 1 });
 userSchema.index({ instituteId: 1, email: 1 }, {
   unique: true,
   partialFilterExpression: { email: { $type: 'string' } },
@@ -171,11 +176,14 @@ const auditSchema = new Schema<AuditLog>({
     required: true,
     immutable: true,
     enum: [
-      'login', 'login_failed', 'logout', 'password_change_failed', 'password_changed', 'password_reset', 'refresh_reuse',
+      'attendance_updated', 'login', 'login_failed', 'logout', 'mark_updated', 'password_change_failed',
+      'password_changed', 'password_reset', 'refresh_reuse',
     ],
   },
   occurredAt: { type: Date, required: true, immutable: true, default: Date.now },
   userId: { type: Schema.Types.ObjectId, immutable: true },
+  entityId: { type: Schema.Types.ObjectId, immutable: true },
+  studentId: { type: Schema.Types.ObjectId, immutable: true },
   requestId: { type: String, immutable: true },
 }, { collection: 'audit_logs', strict: 'throw', autoIndex: true });
 auditSchema.index({ instituteId: 1, occurredAt: -1 });

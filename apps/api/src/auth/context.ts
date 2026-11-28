@@ -50,9 +50,10 @@ export async function writeAudit(
   event: AuditEvent,
   userId?: Types.ObjectId,
   session?: ClientSession,
+  target?: { entityId: Types.ObjectId; studentId: Types.ObjectId },
 ) {
   const requestId = typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined;
-  const entry = { instituteId, event, userId, requestId };
+  const entry = { instituteId, event, userId, requestId, ...target };
   if (session) {
     await models.AuditLog.create([entry], { session });
   } else {

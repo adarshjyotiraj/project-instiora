@@ -57,7 +57,7 @@ describe('admin and seed CLI', () => {
     await seedDemoData(models, seedInstitute, 'test');
     await models.User.updateOne({ instituteId: seedInstitute, username: 'demo.student' }, { displayName: 'Edited Student' });
     await seedDemoData(models, seedInstitute, 'test');
-    expect(await models.User.countDocuments({ instituteId: seedInstitute })).toBe(3);
+    expect(await models.User.countDocuments({ instituteId: seedInstitute })).toBe(4);
     expect(await models.User.findOne({ instituteId: seedInstitute, username: 'demo.student' }).lean())
       .toMatchObject({ displayName: 'Edited Student' });
   });

@@ -16,7 +16,17 @@ const originSchema = httpUrl.transform((value) => new URL(value)).refine(
 const originList = z.string().transform((value) => value.split(',').map((origin) => origin.trim()))
   .pipe(z.array(originSchema).nonempty());
 
+const timeZoneSchema = z.string().max(100).refine((timeZone) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'Use an IANA time zone such as Asia/Kolkata');
+
 const envSchema = z.object({
+  INSTITUTE_TIME_ZONE: timeZoneSchema.default('Asia/Kolkata'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   MONGODB_URI: z.string().min(1).regex(/^mongodb(?:\+srv)?:\/\//),

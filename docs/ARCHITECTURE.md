@@ -1,8 +1,8 @@
 # Instiora architecture
 
-## Phase 0 topology
+## Deployment topology
 
-The pnpm workspace contains the Express API, the student and staff Vite apps, `@instiora/shared` for validation and business rules, and `@instiora/portal-ui` for the authentication screens and browser session client. The staff app uses `/staff/` as its routing base. Each portal has an install manifest, icons, and a service worker that displays an offline state. Portal requests use a same-origin `/api` path in both Vite development and Compose.
+The pnpm workspace contains the Express API, the student and staff Vite apps, `@instiora/shared` for validation and business rules, and `@instiora/portal-ui` for common authentication, layout and profile screens. The staff app uses `/staff/` as its routing base. Each portal has an install manifest, icons, and a service worker that displays an offline state. Portal requests use a same-origin `/api` path in both Vite development and Compose.
 
 ```mermaid
 flowchart LR
@@ -33,8 +33,16 @@ An access JWT lasts 15 minutes. The server verifies the tenant claim, session, a
 
 The forced-change screen is required for temporary passwords. A password change or reset revokes existing sessions by increasing the credential version and updating session records. Reset tokens expire after 30 minutes and only their hashes are stored in MongoDB. The queue payload is encrypted and the worker delivers through SMTP with retries. Reset links use the configured public URL for the user’s portal and put the token in the URL fragment, which browsers omit from HTTP requests. Audit records cover login, failed login, logout of an active session, password changes and resets, and refresh replay.
 
+## Academic records and access
+
+`/api/academics` requires an active session and enforces the temporary-password gate. Admin routes manage academic setup. Teacher routes verify slot assignment, then resolve enrollments from the slot's term, batch and subject. Student routes derive the student ID from the current session and scope timetable entries to matching enrollments. The student term picker uses `/api/academics/student/terms`, which lists enrolled terms with the newest start date first. Each lookup and aggregation is tenant-scoped. Lists return `items`, `page`, `limit`, and `total`. The student dashboard uses capped previews and links to the full lists.
+
+Portal academic requests send the user ID and role shown in the current tab as an account precondition. The API compares these values with the authenticated session and returns `409` before processing the request if they differ. If another tab switches accounts, the stale tab reloads its session and discards its academic query cache. It leaves the rejected request unapplied.
+
+Terms, batches, subjects, student profiles, enrollments, timetable slots, attendance, and marks use indexed MongoDB collections. Teacher accounts use the existing user collection. The attendance index enforces one record per student, slot and date. Attendance and mark writes validate dates and roster membership. Transactions pair changes with audit records and serialize dated writes against slot reassignment, enrollment changes, class schedule changes, and term edits. Enrollment windows cannot overlap for the same student, term and subject, even across batches. The API rejects term or window edits that would exclude existing records or create overlaps. The shared package supplies the status, counting and percentage rules used by attendance reports and dashboard warnings.
+
 ## Phase boundaries
 
-Phase 0 exposes authentication and health endpoints. The portals show an authenticated entry screen. Phase 1 adds academic resources, role and ownership middleware for those resources, dashboard data, and the student splash and layout. Phase 1B adds Google and Microsoft OpenID Connect, provider links, identity policy administration, and invites. The identity settings schema already holds policy defaults. Later phases add fees, communication, S3-backed uploads, campus services, and operational hardening.
+Phase 1B adds Google and Microsoft OpenID Connect, provider links, identity policy administration, and invites. The identity settings schema already holds policy defaults. Later phases add fees, communication, S3-backed uploads, campus services, and operational hardening.
 
-Vitest and Supertest cover shared rules, authentication, CLI behavior, and API boundaries. Playwright runs both portals with the real API, a disposable MongoDB replica set, and Redis. GitHub Actions runs lint, typecheck, Vitest, a production build, and Playwright.
+Vitest and Supertest cover shared rules, authentication, CLI behavior, academic validation, role and ownership boundaries, and persistence. Playwright runs both portals with the real API, a disposable MongoDB replica set, and Redis. It exercises teacher writes, student views and contact updates, account switches across tabs, and administrator attendance and setup. GitHub Actions runs lint, typecheck, Vitest, a production build, and Playwright.

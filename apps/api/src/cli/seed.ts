@@ -11,7 +11,7 @@ async function main() {
   try {
     const models = createAuthModels(connection);
     await models.initialize();
-    await seedDemoData(models, config.TENANT_INSTITUTE_ID, config.NODE_ENV);
+    await seedDemoData(models, config.TENANT_INSTITUTE_ID, config.NODE_ENV, config.INSTITUTE_TIME_ZONE);
     console.log('Development accounts are available. See the README for usernames.');
   } finally {
     await connection.close();

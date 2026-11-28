@@ -10,11 +10,18 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hookform/resolvers": "^5.2.2",
     "@instiora/portal-ui": "workspace:*",
+    "@instiora/shared": "workspace:*",
+    "@tanstack/react-query": "^5.90.0",
     "@tanstack/react-table": "^8.21.3",
+    "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "recharts": "^2.15.4"
+    "react-hook-form": "^7.65.0",
+    "react-router-dom": "^7.9.0",
+    "recharts": "^2.15.4",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^20.19.0",
