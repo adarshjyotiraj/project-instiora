@@ -49,6 +49,13 @@ const envSchema = z.object({
   WEB_ORIGINS: originList,
   STUDENT_WEB_URL: httpUrl.transform((value) => new URL(value.endsWith('/') ? value : value + '/')),
   STAFF_WEB_URL: httpUrl.transform((value) => new URL(value.endsWith('/') ? value : value + '/')),
+  S3_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'Use a DNS-compatible bucket name').optional(),
+  S3_REGION: z.string().trim().min(1).default('us-east-1'),
+  S3_ENDPOINT: originSchema.optional(),
+  S3_PUBLIC_ENDPOINT: originSchema.optional(),
+  S3_FORCE_PATH_STYLE: booleanString.default('false'),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   SMTP_URL: z.string().url().regex(/^smtps?:\/\//).optional(),
   SMTP_FROM: z.string().email().optional(),
   VAPID_SUBJECT: vapidSubject.optional(),
@@ -73,6 +80,15 @@ const envSchema = z.object({
   });
   if (Boolean(value.SMTP_URL) !== Boolean(value.SMTP_FROM)) {
     issue('SMTP_URL', 'Configure both SMTP_URL and SMTP_FROM for password reset delivery');
+  }
+  if (Boolean(value.S3_ACCESS_KEY_ID) !== Boolean(value.S3_SECRET_ACCESS_KEY)) {
+    issue('S3_ACCESS_KEY_ID', 'Configure both object storage key settings or use the AWS credential chain');
+  }
+  if ((value.S3_ENDPOINT || value.S3_PUBLIC_ENDPOINT || value.S3_ACCESS_KEY_ID || value.S3_SECRET_ACCESS_KEY) && !value.S3_BUCKET) {
+    issue('S3_BUCKET', 'Configure a bucket to enable object storage');
+  }
+  if (value.NODE_ENV === 'production' && [value.S3_ENDPOINT, value.S3_PUBLIC_ENDPOINT].some((url) => url?.startsWith('http:'))) {
+    issue('S3_ENDPOINT', 'Production object storage endpoints require HTTPS');
   }
   const { VAPID_SUBJECT: contact, VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = value;
   if (contact || publicKey || privateKey) {
@@ -138,6 +154,7 @@ const envSchema = z.object({
   const {
     GOOGLE_OIDC_CLIENT_ID, GOOGLE_OIDC_CLIENT_SECRET, GOOGLE_OIDC_REDIRECT_URI,
     MICROSOFT_OIDC_CLIENT_ID, MICROSOFT_OIDC_CLIENT_SECRET, MICROSOFT_OIDC_REDIRECT_URI,
+    S3_BUCKET, S3_REGION, S3_ENDPOINT, S3_PUBLIC_ENDPOINT, S3_FORCE_PATH_STYLE, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY,
     ...config
   } = value;
   const oidc: Partial<Record<OidcProviderName, { clientId: string; clientSecret: string; redirectUri: URL }>> = {};
@@ -152,7 +169,14 @@ const envSchema = z.object({
       redirectUri: MICROSOFT_OIDC_REDIRECT_URI,
     };
   }
-  return { ...config, oidc };
+  const s3 = S3_BUCKET && {
+    bucket: S3_BUCKET, region: S3_REGION, endpoint: S3_ENDPOINT,
+    publicEndpoint: S3_PUBLIC_ENDPOINT, forcePathStyle: S3_FORCE_PATH_STYLE,
+    credentials: S3_ACCESS_KEY_ID && S3_SECRET_ACCESS_KEY
+      ? { accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY }
+      : undefined,
+  };
+  return { ...config, oidc, s3 };
 });
 
 export type ApiConfig = z.output<typeof envSchema>;
@@ -161,6 +185,7 @@ export function parseEnv(environment: NodeJS.ProcessEnv): ApiConfig {
   const data = { ...environment };
   for (const key of [
     'SMTP_URL', 'SMTP_FROM', 'SENTRY_DSN',
+    'S3_BUCKET', 'S3_REGION', 'S3_ENDPOINT', 'S3_PUBLIC_ENDPOINT', 'S3_FORCE_PATH_STYLE', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY',
     'VAPID_SUBJECT', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY',
     'GOOGLE_OIDC_CLIENT_ID', 'GOOGLE_OIDC_CLIENT_SECRET', 'GOOGLE_OIDC_REDIRECT_URI',
     'MICROSOFT_OIDC_CLIENT_ID', 'MICROSOFT_OIDC_CLIENT_SECRET', 'MICROSOFT_OIDC_REDIRECT_URI',

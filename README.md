@@ -1,6 +1,6 @@
 # Instiora
 
-Instiora is a college ERP with separate student and staff portals. It supports academic records, administrator-managed sign-in, offline fees, campus publications, and student alerts. See the [architecture](docs/ARCHITECTURE.md) and [assumptions](docs/ASSUMPTIONS.md) for phase boundaries.
+Instiora is a college ERP with separate student and staff portals. It supports academic records, administrator-managed sign-in, offline fees, campus publications, learning, and student support. See the [architecture](docs/ARCHITECTURE.md) and [assumptions](docs/ASSUMPTIONS.md).
 
 ## Local configuration
 
@@ -28,6 +28,7 @@ docker compose up -d --build --wait
 | API liveness | [http://localhost:8080/healthz](http://localhost:8080/healthz) |
 | API readiness | [http://localhost:8080/readyz](http://localhost:8080/readyz) |
 | Mailpit inbox | [http://localhost:8025/](http://localhost:8025/) |
+| Local S3 endpoint | [http://localhost:9000/](http://localhost:9000/) |
 
 The API uses Mailpit for password reset emails when `SMTP_URL` and `SMTP_FROM` are blank in `.env`. Use `docker compose down` to stop the stack.
 
@@ -118,6 +119,12 @@ Teachers can open **Classes** or today's schedule to record attendance, add an e
 - Administrators create and publish drafts under **Notices** and **Calendar**. Students can open the latest notices from their dashboard. In **Leave**, students submit requests for their enrolled classes, and the assigned teacher reviews them. Teachers and administrators manage course syllabi under **Syllabus**.
 - In-app alerts work without additional provider settings. SMTP sends optional email alerts using the configured `SMTP_URL` and `SMTP_FROM`. Generate a VAPID key pair with `pnpm --filter @instiora/api exec web-push generate-vapid-keys` and set `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY`, and `VAPID_PRIVATE_KEY` for browser push. Use the same pair on both API instances. Users manage email and browser push in **Profile & settings**. Push requires a built portal with a service worker, a supporting browser, permission, and HTTPS or localhost.
 
+## Learning and student support
+
+- Teachers use **Learning** to post assignments, study material, lesson plans, and LMS content for assigned classes. Students can search assignments and filter by due month, submit text and files, and view grades and feedback. The teacher dashboard links to **Pending submissions**. Administrators can manage learning records across the institute.
+- The mail shortcut opens **Inbox**, where users can read and reply to messages or start a conversation with an eligible recipient. The help-desk shortcut opens **Grievances**. Students can open and reply to their own tickets. Administrators can assign and resolve tickets, and assigned staff can reply.
+- Compose provisions a private local object storage bucket. For native development or deployment, set `S3_BUCKET` and `S3_REGION` and give the API credentials for that bucket. The standard AWS credential chain is used when both explicit key variables are absent. Set `S3_ENDPOINT` for compatible storage, `S3_PUBLIC_ENDPOINT` when browsers use a different origin, and `S3_FORCE_PATH_STYLE=true` if required by the provider. Allow browser `POST` requests from both portal origins in the bucket CORS policy. Text-only learning works without a storage configuration.
+
 ## Checks
 
 Install workspace dependencies with `pnpm install --frozen-lockfile` before running these commands from the repository root. Playwright starts its own API and portal servers on ports `4000`, `5173`, and `5174` and uses a temporary MongoDB replica set. Keep those ports free and have Redis running at `127.0.0.1:6379` or set `REDIS_URL` in the shell.
@@ -130,3 +137,5 @@ pnpm build
 pnpm exec playwright install --with-deps chromium
 pnpm test:e2e
 ```
+
+To include the browser attachment check, configure a private S3 test bucket with both Playwright portal origins in its CORS policy and export the `S3_*` settings before running Playwright.

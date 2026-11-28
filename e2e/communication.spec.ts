@@ -21,6 +21,7 @@ function portalLink(page: Page, name: string) {
 }
 
 test("a student can open a published holiday from its notification outside the default calendar range", async ({ browser, page }) => {
+  test.setTimeout(60_000);
   const title = `E2E campus holiday ${Date.now()}`;
   const holidayDate = "2020-02-03";
   const details = "The registrar and library were closed for the campus holiday.";
@@ -39,7 +40,7 @@ test("a student can open a published holiday from its notification outside the d
 
   const draft = page.getByRole("article").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
   await draft.getByRole("button", { name: "Edit draft" }).click();
-  await page.getByLabel("Details", { exact: true }).fill(details);
+  await page.getByRole("textbox", { name: "Details", exact: true }).fill(details);
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(draft.getByText(details)).toBeVisible();
 

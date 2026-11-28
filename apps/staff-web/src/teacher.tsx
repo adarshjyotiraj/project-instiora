@@ -1,4 +1,4 @@
-import { Button, ErrorNotice, errorMessage, InputField, StatusNotice } from "@instiora/portal-ui";
+import { Button, ErrorNotice, errorMessage, InputField, StatusNotice, usePendingLearning } from "@instiora/portal-ui";
 import type { PortalPageProps } from "@instiora/portal-ui";
 import { useCommunicationQuery } from "@instiora/portal-ui/communication";
 import { academicDateSchema, attendanceStatuses, attendanceWriteSchema, extraSlotSchema, markWriteSchema } from "@instiora/shared";
@@ -67,6 +67,7 @@ export function TeacherOverview({ user }: PortalPageProps) {
   const [page, setPage] = useState(1);
   const dashboard = useAcademicQuery<AcademicTeacherDashboard>(user, "teacher/dashboard", { page, limit: pageLimit });
   const leave = useCommunicationQuery<AcademicPage<CampusLeaveRequest>>(user, "leaves", { status: "pending", limit: 3 });
+  const submissions = usePendingLearning(user);
   return (
     <div className="grid gap-6">
       <PageHeader title="Overview">Welcome, {user.displayName}. Review your classes and attendance for today.</PageHeader>
@@ -99,6 +100,15 @@ export function TeacherOverview({ user }: PortalPageProps) {
           );
         }}
       </QueryContent>
+      <section className={`${panelClass} grid gap-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-semibold">Pending submissions</h2>
+          <Link className={linkButtonClass} to="/learning?view=pending">Review submissions</Link>
+        </div>
+        <QueryContent query={submissions} loading="Loading pending submissions…" error="Pending submissions could not be loaded.">
+          {({ total }) => <p>{total ? `${total} ${total === 1 ? "submission" : "submissions"} awaiting a grade.` : "No submissions are awaiting a grade."}</p>}
+        </QueryContent>
+      </section>
       <section className={`${panelClass} grid gap-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-semibold">Pending leave requests</h2>

@@ -37,3 +37,10 @@
 - An installment may produce one upcoming alert within three calendar days of its due date and one overdue alert after the due date while its balance is positive. Scheduled scans run in the institute's time zone. Attendance alerts are triggered when the measured regular percentage for a subject crosses below 75%.
 - In-app alerts are available to matching audiences. External alerts require a delivery provider and opt-in. Browser push is enrolled per browser and account. Email and push prompt the recipient to open the portal, where their session controls access to the details.
 - Leave requests are assigned to the teacher of a qualifying enrolled class within the requested date range. Published notices and calendar items have immutable content. Create a new publication to issue a correction.
+
+## Phase 3
+
+- Learning resources are shared within one term, batch, and subject. Eligibility follows the class membership on the institute's current date, clamped to the first or last term day for future and past terms.
+- A student can revise one submission per assignment until it is graded. Work submitted after the due date is marked late and remains available for grading. The student sees feedback once the grade is saved.
+- Each learning record supports up to ten 25 MiB attachments. Storage is optional for text-only use. Upload grants expire after ten minutes. Unattached uploads expire after 24 hours. Downloads expire after one minute and are served as attachments.
+- A student can message an assigned teacher or institute support staff. Staff access to student recipients follows their role and class assignment. Grievances begin in the administrator queue, and assigned staff can read and reply to the ticket.

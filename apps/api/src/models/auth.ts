@@ -77,6 +77,10 @@ const auditEvents = [
   'fee_demand_created', 'fee_demand_updated', 'fee_payment_recorded', 'fee_payment_reversed', 'fee_instructions_updated',
   'fee_structure_created', 'fee_structure_updated',
   'campus_publication_published', 'campus_leave_submitted', 'campus_leave_reviewed', 'campus_syllabus_updated',
+  'campus_grievance_submitted', 'campus_grievance_triaged', 'campus_grievance_replied',
+  'learning_assignment_created', 'learning_assignment_updated', 'learning_submission_saved', 'learning_submission_graded',
+  'learning_material_created', 'learning_material_updated', 'learning_lesson_plan_created', 'learning_lesson_plan_updated',
+  'learning_content_created', 'learning_content_updated',
 ] as const;
 export type AuditEvent = (typeof auditEvents)[number];
 

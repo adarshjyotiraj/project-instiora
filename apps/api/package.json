@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.build.json",
@@ -14,6 +16,9 @@
     "e2e:start": "tsx test/e2e-server.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.992.0",
+    "@aws-sdk/s3-presigned-post": "3.992.0",
+    "@aws-sdk/s3-request-presigner": "3.992.0",
     "@fontsource/noto-sans": "^5.3.0",
     "@fontsource/noto-sans-devanagari": "^5.3.0",
     "@instiora/shared": "workspace:*",

@@ -19,6 +19,10 @@ import { createOidcProviders } from './identity/oidc-provider.js';
 import { createOidcRouter } from './identity/oidc-router.js';
 import { createOidcStateModel } from './identity/oidc-state.js';
 import { createIdentityProvisioningRouter } from './identity/provisioning-router.js';
+import { createAuthorizeLearningUpload } from './learning/access.js';
+import { createLearningModels } from './learning/models.js';
+import { createLearningRouter } from './learning/router.js';
+import { createLearningAttachments, createLearningUploadCleanup, createLearningUploadRouter, getLearningUploadModel } from './learning/uploads.js';
 import { createAuthModels } from './models/auth.js';
 import { createNotificationModels } from './notifications/models.js';
 import { createNotificationRouter } from './notifications/router.js';
@@ -26,6 +30,9 @@ import { enqueueCampusPublicationNotification } from './notifications/service.js
 import { createNotificationWorker } from './notifications/worker.js';
 import { configureErrorReporting, createLogger } from './observability.js';
 import { createPasswordResetMail } from './password-reset-mail.js';
+import { createS3Storage } from './storage/s3.js';
+import { createSupportModels } from './support/models.js';
+import { createSupportRouter } from './support/router.js';
 
 export async function connectMongo(uri: string) {
   const connection = mongoose.createConnection(uri, { serverSelectionTimeoutMS: 10_000 });
@@ -63,17 +70,23 @@ export async function createRuntime(config: ApiConfig, testOptions?: { passwordL
     const fees = createFeeModels(connection);
     const communication = createCommunicationModels(connection);
     const notifications = createNotificationModels(connection);
+    const learning = createLearningModels(connection);
+    const support = createSupportModels(connection);
+    const Upload = getLearningUploadModel(connection);
     const invites = getIdentityInviteModel(connection);
     const states = createOidcStateModel(connection);
     await Promise.all([
       models.initialize(), academics.initialize(), fees.initialize(),
       communication.initialize(), notifications.initialize(), invites.init(), states.init(),
+      learning.initialize(), support.initialize(), Upload.init(),
     ]);
     const session = { models, instituteId: config.TENANT_INSTITUTE_ID, jwtSecret: config.JWT_SECRET };
     const academic = { ...session, academics, notifications, timeZone: config.INSTITUTE_TIME_ZONE };
     const feesDeps = { ...academic, fees };
 
     const mail = createPasswordResetMail(config, redis, logger);
+    const storage = config.s3 ? createS3Storage(config.s3) : undefined;
+    const attachments = createLearningAttachments({ instituteId: session.instituteId, Upload, storage });
     try {
       const auth = await createAuthRouter({
         ...session,
@@ -93,6 +106,12 @@ export async function createRuntime(config: ApiConfig, testOptions?: { passwordL
         studentUrl: config.STUDENT_WEB_URL.href, staffUrl: config.STAFF_WEB_URL.href,
         delivery: createIdentityInviteDelivery(config),
       }));
+      const learningApi = Router();
+      const learningDeps = { ...academic, learning, attachments };
+      learningApi.use('/uploads', createLearningUploadRouter({
+        ...session, attachments, authorizeUpload: createAuthorizeLearningUpload(learningDeps),
+      }));
+      learningApi.use(createLearningRouter(learningDeps));
       const app = createApp({
         config, auth, identity, logger,
         passwordLoginLimit: config.NODE_ENV === 'test' ? testOptions?.passwordLoginLimit : undefined,
@@ -103,6 +122,8 @@ export async function createRuntime(config: ApiConfig, testOptions?: { passwordL
           notifyPublication: (payload, dbSession) => enqueueCampusPublicationNotification({ notifications }, payload, dbSession),
         }),
         notifications: createNotificationRouter({ ...session, notifications, vapidPublicKey: config.VAPID_PUBLIC_KEY }),
+        learning: learningApi,
+        support: createSupportRouter({ ...academic, support }),
         checkReadiness: async () => {
           if (connection.readyState !== 1 || redis.status !== 'ready' || !connection.db) return false;
           const [mongo, redisResponse] = await Promise.all([
@@ -124,17 +145,20 @@ export async function createRuntime(config: ApiConfig, testOptions?: { passwordL
         ...session, notifications, config, logger,
         feeReminderSource: (query) => listDueFeeInstallments(feesDeps, query),
       });
+      const uploadCleanup = storage && createLearningUploadCleanup({ attachments, logger });
 
       return {
         app, logger,
         async close() {
-          await Promise.allSettled([mail.close(), notificationWorker.close()]);
+          await Promise.allSettled([mail.close(), notificationWorker.close(), uploadCleanup?.close()]);
+          storage?.close();
           redis.disconnect();
           await Promise.allSettled([connection.close(), errors.close()]);
         },
       };
     } catch (error) {
       await mail.close();
+      storage?.close();
       throw error;
     }
   } catch (error) {

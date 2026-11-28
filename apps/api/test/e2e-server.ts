@@ -17,6 +17,13 @@ async function main() {
     const student = new URL(process.env.E2E_STUDENT_URL ?? 'http://localhost:5173');
     const staff = new URL('/staff/', process.env.E2E_STAFF_URL ?? 'http://localhost:5174');
     const config = parseEnv({
+      S3_BUCKET: process.env.S3_BUCKET,
+      S3_REGION: process.env.S3_REGION,
+      S3_ENDPOINT: process.env.S3_ENDPOINT,
+      S3_PUBLIC_ENDPOINT: process.env.S3_PUBLIC_ENDPOINT,
+      S3_FORCE_PATH_STYLE: process.env.S3_FORCE_PATH_STYLE,
+      S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID,
+      S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
       NODE_ENV: 'test',
       PORT: api.port,
       MONGODB_URI: replica.getUri(),

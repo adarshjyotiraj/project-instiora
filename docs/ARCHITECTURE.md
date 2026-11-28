@@ -17,6 +17,9 @@ flowchart LR
   API2 --> Redis
   API1 --> SMTP[SMTP]
   API2 --> SMTP
+  Browser -. presigned uploads and downloads .-> Storage[(Private S3 bucket)]
+  API1 --> Storage
+  API2 --> Storage
 ```
 
 Each API process validates its environment before serving requests. Both replicas share the same institute ID, JWT secret, MongoDB, and Redis. MongoDB transactions protect first-admin creation, session rotation, successful authentication audit writes, and password changes. Redis provides shared authentication rate limits and the BullMQ password-reset queue. Mailpit receives SMTP mail in the local Compose stack.
@@ -57,8 +60,16 @@ Terms, batches, subjects, student profiles, enrollments, timetable slots, attend
 
 `/api/v1/communication` provides paginated publication, calendar, leave, and syllabus APIs. Publication creates its in-app alert and delivery outbox entry in the same transaction. The attendance write transaction enqueues a low-attendance alert when a student's regular subject percentage crosses the threshold. A lease shared by the API replicas schedules scans for unpaid installments. Notification recipients, read receipts, preferences, and push subscriptions are tenant-scoped. Delivery workers claim jobs from a durable MongoDB outbox and retry transient failures.
 
+## Learning, attachments, and support
+
+`/api/v1/learning` evaluates resources against the active user's matching term, batch, and subject. Teachers can write for assigned classes and students can submit only their own work. Grades and learning changes are audited. Paginated learning and submission lists include search and date filters where applicable.
+
+The API grants a short-lived browser POST targeting an exact staging key, content type, and size. Completion checks the staged object and streams its bytes to a private object key with a conditional write. Attachment binding and resource writes share a MongoDB transaction. Authorized download requests issue one-minute attachment URLs. Cleanup removes expired unbound uploads and detached files. Browser uploads go directly to S3-compatible storage.
+
+`/api/v1/support` scopes messages and replies to participants. Students see their own grievances, assigned staff see their tickets, and administrators can triage the institute's tickets. Inbox entries and thread updates are written in the same transaction. The unread badge and read state use the current user's inbox records.
+
 ## Phase boundaries
 
-Later phases add S3-backed learning uploads, campus services, and operational hardening.
+Later phases add campus services and operational hardening.
 
 Vitest and Supertest cover shared rules, authentication, CLI behavior, academic validation, role and ownership boundaries, and persistence. Playwright runs both portals with the real API, a disposable MongoDB replica set, and Redis. It exercises teacher writes, student views and contact updates, account switches across tabs, and administrator attendance and setup. GitHub Actions runs lint, typecheck, Vitest, a production build, and Playwright.
