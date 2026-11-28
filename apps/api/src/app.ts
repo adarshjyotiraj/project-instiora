@@ -15,9 +15,13 @@ interface AppDependencies {
   auth: Router;
   academics?: Router;
   identity?: Router;
+  communication?: Router;
+  fees?: Router;
+  notifications?: Router;
   logger: Logger;
   checkReadiness: () => Promise<boolean>;
   createRateLimitStore: (kind: string) => Store;
+  passwordLoginLimit?: number;
   captureError?: (error: unknown, requestId: string) => void;
   auditRejectedLogin?: (requestId: string, event: AuditEvent) => Promise<void>;
 }
@@ -102,7 +106,7 @@ export function createApp(deps: AppDependencies) {
   });
 
   const auth = express.Router();
-  auth.post('/login', authLimiter('login', 15, 15 * 60_000));
+  auth.post('/login', authLimiter('login', deps.passwordLoginLimit ?? 15, 15 * 60_000));
   auth.post('/forgot-password', authLimiter('forgot-password', 8, 15 * 60_000));
   auth.post('/reset-password', authLimiter('reset-password', 12, 15 * 60_000));
   auth.post('/change-password', authLimiter('change-password', 12, 15 * 60_000));
@@ -130,6 +134,13 @@ export function createApp(deps: AppDependencies) {
   }
   if (deps.academics) {
     app.use('/api/academics', express.json({ limit: '32kb', strict: true }), rejectInvalidKeys, deps.academics);
+  }
+  for (const [path, router] of [
+    ['communication', deps.communication],
+    ['fees', deps.fees],
+    ['notifications', deps.notifications],
+  ] as const) {
+    if (router) app.use(`/api/v1/${path}`, express.json({ limit: '32kb', strict: true }), rejectInvalidKeys, router);
   }
   app.use(notFound);
   app.use(handleErrors(deps.captureError ?? (() => {})));

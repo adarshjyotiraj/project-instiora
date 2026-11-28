@@ -1,17 +1,20 @@
 import {
-  academicDateSchema, ATTENDANCE_THRESHOLD, isBelowAttendanceThreshold,
+  academicDateSchema, ATTENDANCE_THRESHOLD, isBelowAttendanceThreshold, objectIdSchema,
   type AcademicAttendanceCounts, type AcademicDaySlot, type AcademicMark, type AcademicPage, type AcademicSlot,
   type AcademicStudentAttendance, type AcademicStudentDashboard, type AcademicStudentDay, type AcademicSubjectAttendance,
+  type CampusPublication,
 } from "@instiora/shared";
 import {
-  ArrowRight, CalendarDays, CalendarCheck, ChartColumn, CircleAlert, ClipboardList, Clock3, House, MapPin, UserRound,
+  ArrowRight, BellRing, BookOpen, CalendarDays, CalendarCheck, ChartColumn, CircleAlert, ClipboardList, Clock3, House, MapPin, Receipt, UserRound,
 } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   formatDate, LoadState, PageHeading, Pagination, TermFilter, useAcademicQuery, useTermPage,
 } from "./academic-ui";
 import { Button, InputField, linkClass } from "./controls";
+import { CampusCalendarPage, CampusNoticesPage, CampusSyllabusPage, StudentLeavePage, useCommunicationQuery } from "./communication-pages";
+import { StudentFeesPage } from "./fee-ui";
 import type { PortalPage, PortalPageProps } from "./workspace";
 
 const percentFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
@@ -119,6 +122,7 @@ function ClassList({ classes, empty }: { classes: readonly AcademicDaySlot[]; em
 
 function DashboardPage({ user }: PortalPageProps) {
   const dashboard = useAcademicQuery<AcademicStudentDashboard>(user, "student/dashboard");
+  const notices = useCommunicationQuery<AcademicPage<CampusPublication>>(user, "notices", { limit: 3 });
   const data = dashboard.data;
 
   return (
@@ -166,8 +170,16 @@ function DashboardPage({ user }: PortalPageProps) {
             </section>
           </div>
           <section className="academic-card" aria-labelledby="dashboard-notices">
-            <h2 id="dashboard-notices">Notices</h2>
-            <p className="academic-empty">Campus notices will appear here when available.</p>
+            <h2 id="dashboard-notices">Latest notices</h2>
+            <LoadState busy={notices.isPending} error={notices.error} onRetry={() => void notices.refetch()} label="campus notices" />
+            {notices.data && (notices.data.items.length ? (
+              <ul className="grid gap-2">
+                {notices.data.items.map((item) => (
+                  <li key={item.id}><Link className="font-semibold text-primary underline" to={`/notices?publication=${item.id}`}>{item.title}</Link></li>
+                ))}
+              </ul>
+            ) : <p className="academic-empty">No campus notices have been published.</p>)}
+            <Link className={`${linkClass} academic-link`} to="/notices">View all notices <ArrowRight size={16} aria-hidden="true" /></Link>
           </section>
         </>
       )}
@@ -176,14 +188,19 @@ function DashboardPage({ user }: PortalPageProps) {
 }
 
 function AttendancePage({ user }: PortalPageProps) {
-  const { term, selectTerm, page, setPage } = useTermPage();
-  const attendance = useAcademicQuery<AcademicStudentAttendance>(user, "student/attendance", { termId: term?.id, page });
+  const [search, setSearch] = useSearchParams();
+  const selected = objectIdSchema.safeParse(search.get("termId"));
+  const termId = selected.success ? selected.data : undefined;
+  const parsedPage = Number(search.get("page"));
+  const page = Number.isInteger(parsedPage) && parsedPage >= 1 && parsedPage <= 10_000 ? parsedPage : 1;
+  const attendance = useAcademicQuery<AcademicStudentAttendance>(user, "student/attendance", { termId, page });
   const data = attendance.data;
 
   return (
     <div className="academic-page">
       <PageHeading title="Attendance" description="Review regular classes and extra lectures by term."
-        action={<TermFilter user={user} term={term} onTerm={selectTerm} />} />
+        action={<TermFilter user={user} termId={termId} term={termId && data?.term?.id === termId ? data.term : undefined}
+          onTerm={(term) => setSearch(term ? { termId: term.id } : {})} />} />
       <LoadState busy={attendance.isPending} error={attendance.error} onRetry={() => void attendance.refetch()} label="attendance" />
       {data && (
         <>
@@ -219,7 +236,8 @@ function AttendancePage({ user }: PortalPageProps) {
                 {data.subjects.items.map((subject) => <SubjectAttendance subject={subject} key={subject.subjectId} showExtra />)}
               </ul>
             ) : <p className="academic-empty">No subject attendance is available for this term.</p>}
-            <Pagination result={data.subjects} onPage={setPage} label="subjects" />
+            <Pagination result={data.subjects} onPage={(next) =>
+              setSearch({ ...(termId ? { termId } : {}), page: String(next) })} label="subjects" />
           </section>
         </>
       )}
@@ -377,4 +395,9 @@ export const studentPages: readonly PortalPage[] = [
   { path: "day", label: "Day attendance", icon: CalendarCheck, Component: DayPage },
   { path: "timetable", label: "Timetable", icon: CalendarDays, Component: TimetablePage },
   { path: "marks", label: "Marks", icon: ClipboardList, Component: MarksPage },
+  { path: "fees", label: "Fees", icon: Receipt, Component: StudentFeesPage },
+  { path: "notices", label: "Notices", icon: BellRing, Component: CampusNoticesPage },
+  { path: "calendar", label: "Calendar", icon: CalendarDays, Component: CampusCalendarPage },
+  { path: "leave", label: "Leave", icon: CalendarCheck, Component: StudentLeavePage },
+  { path: "syllabus", label: "Syllabus", icon: BookOpen, Component: CampusSyllabusPage },
 ];

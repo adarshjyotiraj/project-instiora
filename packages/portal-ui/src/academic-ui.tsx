@@ -69,7 +69,9 @@ export function Pagination({ result: { page, limit, total }, onPage, label }: {
   );
 }
 
-export function TermFilter({ user, term, onTerm }: { user: AuthUser; term?: AcademicTerm; onTerm: (term?: AcademicTerm) => void }) {
+export function TermFilter({ user, term, termId, onTerm }: {
+  user: AuthUser; term?: AcademicTerm; termId?: string; onTerm: (term?: AcademicTerm) => void;
+}) {
   const id = useId();
   const [page, setPage] = useState(1);
   const terms = useAcademicQuery<AcademicPage<AcademicTerm>>(user, "student/terms", { page, limit: 25 });
@@ -81,11 +83,12 @@ export function TermFilter({ user, term, onTerm }: { user: AuthUser; term?: Acad
       <select
         id={id}
         className="academic-input"
-        value={term?.id ?? ""}
+        value={termId ?? term?.id ?? ""}
         aria-describedby={terms.data?.total === 0 ? `${id}-empty` : undefined}
         onChange={(event) => onTerm(choices.find(({ id }) => id === event.target.value))}
       >
         <option value="">Current term</option>
+        {termId && !choices.some((choice) => choice.id === termId) && <option value={termId}>Selected term</option>}
         {choices.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
       </select>
       {terms.data?.total === 0 && <p id={`${id}-empty`} className="text-sm text-muted-foreground">No enrolled terms yet.</p>}

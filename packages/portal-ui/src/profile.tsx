@@ -6,6 +6,7 @@ import type { z } from "zod";
 import { formatDate, LoadState, PageHeading, useAcademicQuery } from "./academic-ui";
 import { academicRequest, errorMessage, type Portal } from "./auth-api";
 import { Button, ErrorNotice, InputField, StatusNotice } from "./controls";
+import { NotificationPreferences } from "./notification-settings";
 import { ProfileMethods } from "./profile-methods";
 
 type ContactValues = { mobile: string; address: string };
@@ -109,6 +110,7 @@ export function ProfilePage({ portal, user, onSession }: { portal: Portal; user:
       <div className="academic-grid">
         {profile.data?.role === "student" && <ContactForm user={user} profile={profile.data} />}
         <ProfileMethods portal={portal} user={user} onSession={onSession} />
+        <NotificationPreferences user={user} />
       </div>
     </div>
   );

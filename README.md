@@ -1,6 +1,6 @@
 # Instiora
 
-Instiora is a college ERP with separate student and staff portals. It includes academic setup, teacher attendance and marks, student academic views, an institute attendance dashboard, and administrator-managed sign-in. See the [architecture](docs/ARCHITECTURE.md) and [assumptions](docs/ASSUMPTIONS.md) for phase boundaries.
+Instiora is a college ERP with separate student and staff portals. It supports academic records, administrator-managed sign-in, offline fees, campus publications, and student alerts. See the [architecture](docs/ARCHITECTURE.md) and [assumptions](docs/ASSUMPTIONS.md) for phase boundaries.
 
 ## Local configuration
 
@@ -111,6 +111,12 @@ In the Staff Portal, open **Academics** as an administrator. Add a term, batch a
 Set a first active date when adding an enrollment or recurring class that starts mid-term. Leave it blank to use the term's first day. To transfer a student, set the current enrollment's first inactive day and start the replacement on that date. A student can return to a previous batch with a new enrollment period. Attendance and marks already saved for an affected period constrain which dates can be changed. Earlier records remain available.
 
 Teachers can open **Classes** or today's schedule to record attendance, add an extra lecture, or enter marks. Students can review their own attendance, day attendance, timetable, marks, and profile. Attendance, timetable, and marks default to the current term, and the term picker lists the student's enrolled terms. The administrator's overview shows regular attendance and extra lecture totals for the selected term, with a batch chart and table.
+
+## Fees, publications, and alerts
+
+- In the Staff Portal, choose **Fees** to create a reusable fee structure, issue a demand with due dates, publish payment instructions, or export fee reports. Open a demand to record an offline payment, download the receipt, or reverse an incorrect payment. The Student Portal shows the student's own demands, installments, payment history, and PDF receipts. The administration dashboard shows pending fees and students who have both a pending balance and regular attendance below 75% in the selected term.
+- Administrators create and publish drafts under **Notices** and **Calendar**. Students can open the latest notices from their dashboard. In **Leave**, students submit requests for their enrolled classes, and the assigned teacher reviews them. Teachers and administrators manage course syllabi under **Syllabus**.
+- In-app alerts work without additional provider settings. SMTP sends optional email alerts using the configured `SMTP_URL` and `SMTP_FROM`. Generate a VAPID key pair with `pnpm --filter @instiora/api exec web-push generate-vapid-keys` and set `VAPID_SUBJECT`, `VAPID_PUBLIC_KEY`, and `VAPID_PRIVATE_KEY` for browser push. Use the same pair on both API instances. Users manage email and browser push in **Profile & settings**. Push requires a built portal with a service worker, a supporting browser, permission, and HTTPS or localhost.
 
 ## Checks
 

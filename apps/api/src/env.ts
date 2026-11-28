@@ -1,4 +1,5 @@
 import { oidcProviderNames, type OidcProviderName } from '@instiora/shared';
+import { createECDH } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { config as loadDotenv } from 'dotenv';
 import { z } from 'zod';
@@ -30,6 +31,11 @@ const timeZoneSchema = z.string().max(100).refine((timeZone) => {
   }
 }, 'Use an IANA time zone such as Asia/Kolkata');
 
+const vapidSubject = z.string().max(254).refine((value) => {
+  if (value.startsWith('mailto:')) return z.string().email().safeParse(value.slice(7)).success;
+  return value.startsWith('https://') && httpUrl.safeParse(value).success;
+}, 'Use a mailto: or HTTPS VAPID contact');
+
 const envSchema = z.object({
   INSTITUTE_TIME_ZONE: timeZoneSchema.default('Asia/Kolkata'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -45,6 +51,9 @@ const envSchema = z.object({
   STAFF_WEB_URL: httpUrl.transform((value) => new URL(value.endsWith('/') ? value : value + '/')),
   SMTP_URL: z.string().url().regex(/^smtps?:\/\//).optional(),
   SMTP_FROM: z.string().email().optional(),
+  VAPID_SUBJECT: vapidSubject.optional(),
+  VAPID_PUBLIC_KEY: z.string().regex(/^[a-zA-Z0-9_-]{87}$/).optional(),
+  VAPID_PRIVATE_KEY: z.string().regex(/^[a-zA-Z0-9_-]{43}$/).optional(),
   GOOGLE_OIDC_CLIENT_ID: z.string().trim().min(1).max(512).optional(),
   GOOGLE_OIDC_CLIENT_SECRET: z.string().min(1).max(512).optional(),
   GOOGLE_OIDC_REDIRECT_URI: httpUrl.transform((value) => new URL(value)).optional(),
@@ -64,6 +73,20 @@ const envSchema = z.object({
   });
   if (Boolean(value.SMTP_URL) !== Boolean(value.SMTP_FROM)) {
     issue('SMTP_URL', 'Configure both SMTP_URL and SMTP_FROM for password reset delivery');
+  }
+  const { VAPID_SUBJECT: contact, VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = value;
+  if (contact || publicKey || privateKey) {
+    if (!contact || !publicKey || !privateKey) {
+      issue('VAPID_SUBJECT', 'Configure the VAPID contact and both keys for browser push');
+    } else {
+      try {
+        const key = createECDH('prime256v1');
+        key.setPrivateKey(Buffer.from(privateKey, 'base64url'));
+        if (key.getPublicKey().toString('base64url') !== publicKey) throw new Error();
+      } catch {
+        issue('VAPID_PUBLIC_KEY', 'Use a matching VAPID key pair');
+      }
+    }
   }
   if ([value.TWILIO_ACCOUNT_SID, value.TWILIO_AUTH_TOKEN, value.TWILIO_FROM_NUMBER].some(Boolean) &&
       ![value.TWILIO_ACCOUNT_SID, value.TWILIO_AUTH_TOKEN, value.TWILIO_FROM_NUMBER].every(Boolean)) {
@@ -138,6 +161,7 @@ export function parseEnv(environment: NodeJS.ProcessEnv): ApiConfig {
   const data = { ...environment };
   for (const key of [
     'SMTP_URL', 'SMTP_FROM', 'SENTRY_DSN',
+    'VAPID_SUBJECT', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY',
     'GOOGLE_OIDC_CLIENT_ID', 'GOOGLE_OIDC_CLIENT_SECRET', 'GOOGLE_OIDC_REDIRECT_URI',
     'MICROSOFT_OIDC_CLIENT_ID', 'MICROSOFT_OIDC_CLIENT_SECRET', 'MICROSOFT_OIDC_REDIRECT_URI',
     'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_NUMBER',

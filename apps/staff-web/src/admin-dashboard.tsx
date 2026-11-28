@@ -1,7 +1,8 @@
-import { StatusNotice } from "@instiora/portal-ui";
+import { feeKey, feeMoney, feeRequest, StatusNotice } from "@instiora/portal-ui";
 import type { PortalPageProps } from "@instiora/portal-ui";
 import { ATTENDANCE_THRESHOLD, isBelowAttendanceThreshold } from "@instiora/shared";
-import type { AcademicAdminDashboard, AcademicBatchAttendance, AcademicTerm } from "@instiora/shared";
+import type { AcademicAdminDashboard, AcademicBatchAttendance, AcademicTerm, AuthUser, FeeAtRiskStudent, FeeDashboard } from "@instiora/shared";
+import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -54,6 +55,40 @@ function BatchChart({ batches }: { batches: AcademicBatchAttendance[] }) {
   );
 }
 
+const atRiskColumns: ColumnDef<FeeAtRiskStudent>[] = [
+  { accessorKey: "studentName", header: "Student" },
+  { header: "Regular attendance", cell: ({ row }) => percentageLabel(row.original.percentage) },
+  { header: "Pending fees", cell: ({ row }) => feeMoney(row.original.pending) },
+];
+
+function FinanceOverview({ user, termId }: { user: AuthUser; termId: string }) {
+  const [page, setPage] = useState(1);
+  const params = new URLSearchParams({ page: String(page), limit: String(pageLimit) });
+  if (termId) params.set("termId", termId);
+  const finance = useQuery({
+    queryKey: [...feeKey(user), "overview", termId, page],
+    queryFn: ({ signal }) => feeRequest<FeeDashboard>(user, `/admin/dashboard?${params}`, { signal }),
+  });
+  return (
+    <section className={`${panelClass} grid gap-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold">Fees and at-risk students</h2>
+        <Link className={linkButtonClass} to="/fees">Manage fees</Link>
+      </div>
+      <QueryContent query={finance} loading="Loading fee balances…" error="Fee balances could not be loaded.">
+        {({ totals, atRisk }) => <>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <Metric label="Pending fees" value={feeMoney(totals.pending)} />
+            <Metric label="At-risk students" value={atRisk.total} />
+          </dl>
+          <TablePage data={atRisk} columns={atRiskColumns} label="At-risk students"
+            empty="No students meet both at-risk criteria for this term." onPage={setPage} />
+        </>}
+      </QueryContent>
+    </section>
+  );
+}
+
 export default function AdminOverview({ user }: PortalPageProps) {
   const [termId, setTermId] = useState("");
   const [page, setPage] = useState(1);
@@ -101,6 +136,7 @@ export default function AdminOverview({ user }: PortalPageProps) {
           </>
         ) : <StatusNotice>No academic term is available. Add a term in Academics to start tracking institute attendance.</StatusNotice>}
       </QueryContent>
+      <FinanceOverview user={user} termId={termId} key={termId} />
     </div>
   );
 }

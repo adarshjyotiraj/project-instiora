@@ -14,3 +14,33 @@ self.addEventListener("fetch", (event) => {
     },
   )));
 });
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener("push", (event) => {
+  let tag;
+  try {
+    const value = event.data?.json()?.tag;
+    if (typeof value === "string" && /^[a-f0-9]{24}$/.test(value)) tag = value;
+  } catch {
+    // An unrecognized payload can still show the generic notification.
+  }
+  event.waitUntil(self.registration.showNotification("Instiora", {
+    body: "You have a new notification.",
+    icon: new URL("icon-192.png", self.registration.scope).href,
+    tag,
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const destination = new URL("notifications", self.registration.scope).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const inbox = windows.find((client) => client.url === destination);
+    if (inbox) await inbox.focus();
+    else await self.clients.openWindow(destination);
+  })());
+});

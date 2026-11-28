@@ -6,7 +6,12 @@ import { createApp } from './app.js';
 import { createAcademicModels } from './academics/models.js';
 import { createAcademicRouter } from './academics/router.js';
 import { createAuthRouter } from './auth/router.js';
+import { createCommunicationModels } from './communication/models.js';
+import { createCommunicationRouter } from './communication/router.js';
 import type { ApiConfig } from './env.js';
+import { listDueFeeInstallments } from './fees/due-installments.js';
+import { createFeeModels } from './fees/models.js';
+import { createFeesRouter } from './fees/router.js';
 import { createIdentityInviteDelivery } from './identity/invite-delivery.js';
 import { getIdentityInviteModel } from './identity/invite.js';
 import { createIdentityMethodsRouter } from './identity/methods.js';
@@ -15,6 +20,10 @@ import { createOidcRouter } from './identity/oidc-router.js';
 import { createOidcStateModel } from './identity/oidc-state.js';
 import { createIdentityProvisioningRouter } from './identity/provisioning-router.js';
 import { createAuthModels } from './models/auth.js';
+import { createNotificationModels } from './notifications/models.js';
+import { createNotificationRouter } from './notifications/router.js';
+import { enqueueCampusPublicationNotification } from './notifications/service.js';
+import { createNotificationWorker } from './notifications/worker.js';
 import { configureErrorReporting, createLogger } from './observability.js';
 import { createPasswordResetMail } from './password-reset-mail.js';
 
@@ -33,7 +42,7 @@ export async function connectMongo(uri: string) {
   }
 }
 
-export async function createRuntime(config: ApiConfig) {
+export async function createRuntime(config: ApiConfig, testOptions?: { passwordLoginLimit: number }) {
   const logger = createLogger(config);
   const errors = configureErrorReporting(config);
   const connection = await connectMongo(config.MONGODB_URI);
@@ -51,10 +60,18 @@ export async function createRuntime(config: ApiConfig) {
     await redis.connect();
     const models = createAuthModels(connection);
     const academics = createAcademicModels(connection);
+    const fees = createFeeModels(connection);
+    const communication = createCommunicationModels(connection);
+    const notifications = createNotificationModels(connection);
     const invites = getIdentityInviteModel(connection);
     const states = createOidcStateModel(connection);
-    await Promise.all([models.initialize(), academics.initialize(), invites.init(), states.init()]);
+    await Promise.all([
+      models.initialize(), academics.initialize(), fees.initialize(),
+      communication.initialize(), notifications.initialize(), invites.init(), states.init(),
+    ]);
     const session = { models, instituteId: config.TENANT_INSTITUTE_ID, jwtSecret: config.JWT_SECRET };
+    const academic = { ...session, academics, notifications, timeZone: config.INSTITUTE_TIME_ZONE };
+    const feesDeps = { ...academic, fees };
 
     const mail = createPasswordResetMail(config, redis, logger);
     try {
@@ -78,7 +95,14 @@ export async function createRuntime(config: ApiConfig) {
       }));
       const app = createApp({
         config, auth, identity, logger,
-        academics: createAcademicRouter({ ...session, academics, timeZone: config.INSTITUTE_TIME_ZONE }),
+        passwordLoginLimit: config.NODE_ENV === 'test' ? testOptions?.passwordLoginLimit : undefined,
+        academics: createAcademicRouter(academic),
+        fees: createFeesRouter(feesDeps),
+        communication: createCommunicationRouter({
+          ...academic, communication,
+          notifyPublication: (payload, dbSession) => enqueueCampusPublicationNotification({ notifications }, payload, dbSession),
+        }),
+        notifications: createNotificationRouter({ ...session, notifications, vapidPublicKey: config.VAPID_PUBLIC_KEY }),
         checkReadiness: async () => {
           if (connection.readyState !== 1 || redis.status !== 'ready' || !connection.db) return false;
           const [mongo, redisResponse] = await Promise.all([
@@ -96,11 +120,15 @@ export async function createRuntime(config: ApiConfig) {
           await models.AuditLog.create({ instituteId: config.TENANT_INSTITUTE_ID, event, requestId });
         },
       });
+      const notificationWorker = createNotificationWorker({
+        ...session, notifications, config, logger,
+        feeReminderSource: (query) => listDueFeeInstallments(feesDeps, query),
+      });
 
       return {
         app, logger,
         async close() {
-          await mail.close();
+          await Promise.allSettled([mail.close(), notificationWorker.close()]);
           redis.disconnect();
           await Promise.allSettled([connection.close(), errors.close()]);
         },

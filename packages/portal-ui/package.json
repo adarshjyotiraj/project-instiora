@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/portal.tsx",
+    "./communication": "./src/communication-pages.tsx",
     "./styles.css": "./src/styles.css"
   },
   "scripts": {

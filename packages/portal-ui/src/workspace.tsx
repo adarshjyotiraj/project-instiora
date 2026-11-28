@@ -16,6 +16,7 @@ export interface PortalPage {
   icon: LucideIcon;
   Component: ComponentType<PortalPageProps>;
   roles?: readonly Role[];
+  Shortcut?: ComponentType<PortalPageProps>;
 }
 
 export function portalTitle(portal: Portal) {
@@ -83,6 +84,7 @@ export function PortalWorkspace({ portal, name, user, pages, signOut, children }
   children: ReactNode;
 }) {
   const { pathname } = useLocation();
+  const shortcuts = pages.flatMap(({ path, Shortcut }) => Shortcut ? [{ path, Shortcut }] : []);
 
   useEffect(() => {
     document.title = `${portalTitle(portal)} | ${name}`;
@@ -104,7 +106,7 @@ export function PortalWorkspace({ portal, name, user, pages, signOut, children }
           </div>
         </div>
         <nav className="portal-nav" aria-label="Portal navigation">
-          {pages.map(({ path, label, icon: Icon }) => (
+          {pages.filter(({ Shortcut }) => !Shortcut).map(({ path, label, icon: Icon }) => (
             <NavLink key={path} className="portal-nav-link" to={path ? `/${path}` : "/"} end={!path}>
               <Icon size={18} aria-hidden="true" strokeWidth={1.8} />
               {label}
@@ -127,6 +129,11 @@ export function PortalWorkspace({ portal, name, user, pages, signOut, children }
         </div>
       </aside>
       <main className="portal-main" id="portal-content" tabIndex={-1}>
+        {shortcuts.length > 0 && (
+          <nav className="mb-3 flex justify-end gap-2" aria-label="Portal shortcuts">
+            {shortcuts.map(({ path, Shortcut }) => <Shortcut key={path} user={user} instituteName={name} />)}
+          </nav>
+        )}
         {children}
       </main>
     </div>

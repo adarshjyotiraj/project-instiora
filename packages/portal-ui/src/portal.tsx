@@ -7,13 +7,15 @@ import { academicSessionChangeEvent, authApi, errorMessage, restoreSession, type
 import { ChangePassword, ForgotPassword, portalAllowsUser, ResetPassword, SignIn } from "./auth-forms";
 import { Button, ErrorNotice, StatusNotice } from "./controls";
 import { getIdentityOptions, identityOptionsKey } from "./identity-api";
+import { notificationsPage } from "./notification-pages";
 import { ProfilePage } from "./profile";
 import { studentPages } from "./student";
 import { BrandMark, PortalSplash, PortalWorkspace, type PortalPage, type PortalPageProps } from "./workspace";
 
-export { academicRequest, apiRequest, ApiError, errorMessage } from "./auth-api";
+export { academicDownload, academicRequest, apiRequest, ApiError, errorMessage } from "./auth-api";
 export type { ApiRequestOptions } from "./auth-api";
 export { Button, ErrorNotice, InputField, StatusNotice } from "./controls";
+export { FeeDownload, FeeInstallments, FeePayments, FeeTotalsView, feeKey, feeMethodLabels, feeMoney, feeRequest } from "./fee-ui";
 export { getIdentityOptions, identityOptionsKey, identityRequest, methodLabels } from "./identity-api";
 export type { IdentityOptions, LinkedMethod, LinkedMethods } from "./identity-api";
 export type { PortalPage, PortalPageProps } from "./workspace";
@@ -101,7 +103,7 @@ function AuthenticatedPortal({ portal, pages, user, instituteName, signOut, onSe
       mutations: { gcTime: 0 },
     },
   }));
-  const allowedPages = pages.filter(({ roles }) => !roles || roles.includes(user.role));
+  const allowedPages = [...pages, notificationsPage].filter(({ roles }) => !roles || roles.includes(user.role));
 
   return (
     <QueryClientProvider client={queryClient}>

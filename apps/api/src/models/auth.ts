@@ -15,6 +15,7 @@ export interface Institute {
   _id: Types.ObjectId;
   instituteId: Types.ObjectId;
   name: string;
+  paymentInstructions?: string;
   settings: IdentityPolicy;
   identityRevision: number;
   bootstrapAdminId?: Types.ObjectId;
@@ -73,6 +74,9 @@ const auditEvents = [
   'identity_unlinked', 'identity_unlink_failed', 'identity_reauthenticated', 'identity_reauth_failed',
   'identity_policy_changed', 'identity_invite_issued', 'identity_invite_reissued', 'identity_invite_revoked',
   'identity_registration_csv', 'identity_password_reset', 'identity_email_changed', 'identity_role_changed',
+  'fee_demand_created', 'fee_demand_updated', 'fee_payment_recorded', 'fee_payment_reversed', 'fee_instructions_updated',
+  'fee_structure_created', 'fee_structure_updated',
+  'campus_publication_published', 'campus_leave_submitted', 'campus_leave_reviewed', 'campus_syllabus_updated',
 ] as const;
 export type AuditEvent = (typeof auditEvents)[number];
 
@@ -116,6 +120,7 @@ const instituteSchema = new Schema<Institute>({
     },
   },
   name: { type: String, required: true, trim: true, maxlength: 160 },
+  paymentInstructions: { type: String, maxlength: 4000, default: '' },
   settings: {
     type: instituteSettings,
     required: true,

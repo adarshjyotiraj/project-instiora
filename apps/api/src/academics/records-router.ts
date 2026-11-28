@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { Types, type ClientSession } from 'mongoose';
 import { writeAudit } from '../auth/context.js';
 import { AppError } from '../errors.js';
+import { enqueueLowAttendanceNotifications } from '../notifications/attendance.js';
 import { activeOn, byId, findTerm, lockTerm, pageOffset, parse, recordId, requireRole, type AcademicDependencies } from './access.js';
 import type { Mark, TimetableSlot } from './models.js';
 import { managedSlot, requireActiveSlotDate, requireSlotDate } from './schedule-router.js';
@@ -150,6 +151,10 @@ export function createAcademicRecordsRouter(deps: AcademicDependencies) {
       for (const { entityId, studentId } of changes) {
         await writeAudit(deps, res, 'attendance_updated', actorId, session, { entityId, studentId });
       }
+      await enqueueLowAttendanceNotifications(deps, {
+        termId: slot.termId, subjectId: slot.subjectId, isExtra: !!slot.extraDate,
+        changes: changes.map(({ studentId, previous, status }) => ({ studentId, previousStatus: previous?.status, status })),
+      }, session);
     });
     res.sendStatus(204);
   });

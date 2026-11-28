@@ -20,7 +20,6 @@
 - Regular and extra attendance are reported separately. Subject warnings and the administrator's attendance chart use regular attendance. The batch percentage weights each marked student-class record equally.
 - A mark belongs to a student, slot, assessment title, and assessment date. The assessment date must fall within the term and the student's enrollment window. A recurring slot must also be active on that date. Editing the score or maximum updates that mark and records an audit entry when the value changes.
 - Students can update their mobile number and address. Administrators set enrollment, profile identifiers and guardian details. Academic account creation issues a temporary password and requires the recipient to change it at first sign-in.
-- The student notices panel reports that notices are unavailable until publication is implemented in Phase 2. The institute attendance dashboard uses attendance data from Phase 1. Fee balances, the at-risk list, and leave follow in Phase 2, and submissions follow in Phase 3.
 
 ## Phase 1B
 
@@ -29,3 +28,12 @@
 - Provider sign-in uses HTTPS in production. Native localhost ports may differ, as cookies are scoped by host. Both portals and the provider callback use the same hostname and protocol. Production email delivery uses SMTP and SMS invite delivery uses Twilio when configured.
 - A provider can be linked once per user. Linking an extra method requires a recent reauthentication proof and a new OIDC round trip. A new user record comes from academic setup or CSV registration. Registration without a password is appropriate when an account will use institutional auto-linking or an invite.
 - Provider reauthentication requires a fresh, signed `auth_time` claim. A Google user may need to sign out of their existing Google session before retrying. This behavior was verified against a test provider. Live Google and Microsoft accounts require institute client credentials for verification.
+
+## Phase 2
+
+- Fee amounts are entered in INR and stored as integer paise. An offline payment can cover part or all of an installment. Each reversal offsets the entire original payment and generates its own PDF receipt. Receipt numbers are sequential within the institute across payments and reversals.
+- A fee structure provides editable defaults for the title and installment schedule when issuing a demand. Issued demands keep their schedule independently. An administrator can correct a demand before a payment is recorded.
+- The at-risk list uses regular attendance and fee balances for the selected term. A student with no marked regular classes has no measured percentage. Extra lecture attendance remains separate.
+- An installment may produce one upcoming alert within three calendar days of its due date and one overdue alert after the due date while its balance is positive. Scheduled scans run in the institute's time zone. Attendance alerts are triggered when the measured regular percentage for a subject crosses below 75%.
+- In-app alerts are available to matching audiences. External alerts require a delivery provider and opt-in. Browser push is enrolled per browser and account. Email and push prompt the recipient to open the portal, where their session controls access to the details.
+- Leave requests are assigned to the teacher of a qualifying enrolled class within the requested date range. Published notices and calendar items have immutable content. Create a new publication to issue a correction.

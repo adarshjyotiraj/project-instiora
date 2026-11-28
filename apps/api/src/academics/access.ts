@@ -6,10 +6,12 @@ import type { Response } from 'express';
 import { Types, type ClientSession } from 'mongoose';
 import type { SessionDependencies } from '../auth/context.js';
 import { AppError } from '../errors.js';
+import type { NotificationModels } from '../notifications/models.js';
 import type { AcademicModels, Batch, Subject, Term, TimetableSlot } from './models.js';
 
 export interface AcademicDependencies extends SessionDependencies {
   academics: AcademicModels;
+  notifications?: NotificationModels;
   timeZone: string;
 }
 

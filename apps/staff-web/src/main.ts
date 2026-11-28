@@ -1,7 +1,7 @@
 import { mountPortal } from "@instiora/portal-ui";
 import type { PortalPage, PortalPageProps } from "@instiora/portal-ui";
 import "@instiora/portal-ui/styles.css";
-import { BookOpen, CalendarCheck, ClipboardList, LayoutDashboard, LibraryBig, ShieldCheck } from "lucide-react";
+import { BellRing, BookOpen, CalendarCheck, CalendarDays, ClipboardList, LayoutDashboard, LibraryBig, Receipt, ShieldCheck } from "lucide-react";
 import { createElement } from "react";
 import { Link } from "react-router-dom";
 import { lazyStaffPage } from "./lazy-page";
@@ -10,6 +10,12 @@ import { linkButtonClass, PageHeader } from "./staff-layout";
 const AdminOverview = lazyStaffPage(() => import("./admin-dashboard"));
 const AdminAcademics = lazyStaffPage(() => import("./admin-academics"));
 const AdminIdentity = lazyStaffPage(() => import("./admin-identity"));
+const AdminFees = lazyStaffPage(() => import("./admin-fees"));
+const loadCommunication = () => import("./communication-pages");
+const StaffNotices = lazyStaffPage(async () => ({ default: (await loadCommunication()).StaffNoticesPage }));
+const StaffCalendar = lazyStaffPage(async () => ({ default: (await loadCommunication()).StaffCalendarPage }));
+const StaffLeave = lazyStaffPage(async () => ({ default: (await loadCommunication()).StaffLeavePage }));
+const StaffSyllabus = lazyStaffPage(async () => ({ default: (await loadCommunication()).StaffSyllabusPage }));
 const loadTeacher = () => import("./teacher");
 const TeacherOverview = lazyStaffPage(async () => ({ default: (await loadTeacher()).TeacherOverview }));
 const TeacherClasses = lazyStaffPage(async () => ({ default: (await loadTeacher()).TeacherClasses }));
@@ -32,6 +38,11 @@ const pages: PortalPage[] = [
   { path: "marks", label: "Marks", icon: ClipboardList, Component: TeacherMarks, roles: ["teacher"] },
   { path: "academics", label: "Academics", icon: LibraryBig, Component: AdminAcademics, roles: ["admin"] },
   { path: "identity", label: "Identity", icon: ShieldCheck, Component: AdminIdentity, roles: ["admin"] },
+  { path: "fees", label: "Fees", icon: Receipt, Component: AdminFees, roles: ["admin"] },
+  { path: "notices", label: "Notices", icon: BellRing, Component: StaffNotices },
+  { path: "calendar", label: "Calendar", icon: CalendarDays, Component: StaffCalendar },
+  { path: "leave", label: "Leave", icon: CalendarCheck, Component: StaffLeave, roles: ["admin", "teacher"] },
+  { path: "syllabus", label: "Syllabus", icon: BookOpen, Component: StaffSyllabus, roles: ["admin", "teacher"] },
 ];
 
 const container = document.getElementById("root");

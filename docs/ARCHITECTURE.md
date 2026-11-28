@@ -51,8 +51,14 @@ Portal academic requests send the user ID and role shown in the current tab as a
 
 Terms, batches, subjects, student profiles, enrollments, timetable slots, attendance, and marks use indexed MongoDB collections. Teacher accounts use the existing user collection. The attendance index enforces one record per student, slot and date. Attendance and mark writes validate dates and roster membership. Transactions pair changes with audit records and serialize dated writes against slot reassignment, enrollment changes, class schedule changes, and term edits. Enrollment windows cannot overlap for the same student, term and subject, even across batches. The API rejects term or window edits that would exclude existing records or create overlaps. The shared package supplies the status, counting and percentage rules used by attendance reports and dashboard warnings.
 
+## Fee ledger and communication
+
+`/api/v1/fees` scopes student views and receipt downloads to the active student. Administrators can manage schedules and demands, record offline payments and export CSV reports. A MongoDB transaction updates the installment balance, allocates the receipt number, stores the immutable payment and receipt PDF, and writes the audit event. Payments accept an idempotency key. Reversal uniqueness prevents a second reversal of the same payment. Student and administrative balance views use the shared fee and attendance rules.
+
+`/api/v1/communication` provides paginated publication, calendar, leave, and syllabus APIs. Publication creates its in-app alert and delivery outbox entry in the same transaction. The attendance write transaction enqueues a low-attendance alert when a student's regular subject percentage crosses the threshold. A lease shared by the API replicas schedules scans for unpaid installments. Notification recipients, read receipts, preferences, and push subscriptions are tenant-scoped. Delivery workers claim jobs from a durable MongoDB outbox and retry transient failures.
+
 ## Phase boundaries
 
-Later phases add fees, communication, S3-backed uploads, campus services, and operational hardening.
+Later phases add S3-backed learning uploads, campus services, and operational hardening.
 
 Vitest and Supertest cover shared rules, authentication, CLI behavior, academic validation, role and ownership boundaries, and persistence. Playwright runs both portals with the real API, a disposable MongoDB replica set, and Redis. It exercises teacher writes, student views and contact updates, account switches across tabs, and administrator attendance and setup. GitHub Actions runs lint, typecheck, Vitest, a production build, and Playwright.

@@ -1,8 +1,9 @@
 import { Button, ErrorNotice, errorMessage, InputField, StatusNotice } from "@instiora/portal-ui";
 import type { PortalPageProps } from "@instiora/portal-ui";
+import { useCommunicationQuery } from "@instiora/portal-ui/communication";
 import { academicDateSchema, attendanceStatuses, attendanceWriteSchema, extraSlotSchema, markWriteSchema } from "@instiora/shared";
 import type {
-  AcademicMark, AcademicPage, AcademicRosterStudent, AcademicSlot, AcademicTeacherClass, AcademicTeacherDashboard, AttendanceStatus,
+  AcademicMark, AcademicPage, AcademicRosterStudent, AcademicSlot, AcademicTeacherClass, AcademicTeacherDashboard, AttendanceStatus, CampusLeaveRequest,
 } from "@instiora/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowRight, CalendarPlus } from "lucide-react";
@@ -65,6 +66,7 @@ function AttendanceLink({ slot, date }: { slot: AcademicSlot; date?: string }) {
 export function TeacherOverview({ user }: PortalPageProps) {
   const [page, setPage] = useState(1);
   const dashboard = useAcademicQuery<AcademicTeacherDashboard>(user, "teacher/dashboard", { page, limit: pageLimit });
+  const leave = useCommunicationQuery<AcademicPage<CampusLeaveRequest>>(user, "leaves", { status: "pending", limit: 3 });
   return (
     <div className="grid gap-6">
       <PageHeader title="Overview">Welcome, {user.displayName}. Review your classes and attendance for today.</PageHeader>
@@ -97,7 +99,15 @@ export function TeacherOverview({ user }: PortalPageProps) {
           );
         }}
       </QueryContent>
-      <p className="text-sm text-muted-foreground">Submission and leave tracking are unavailable.</p>
+      <section className={`${panelClass} grid gap-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-semibold">Pending leave requests</h2>
+          <Link className={linkButtonClass} to="/leave">Review leave</Link>
+        </div>
+        <QueryContent query={leave} loading="Loading pending leave…" error="Pending leave could not be loaded.">
+          {({ total }) => <p>{total ? `${total} ${total === 1 ? "request" : "requests"} awaiting review.` : "No leave requests are awaiting review."}</p>}
+        </QueryContent>
+      </section>
     </div>
   );
 }

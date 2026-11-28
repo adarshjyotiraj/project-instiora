@@ -57,7 +57,8 @@ async function main() {
     } finally {
       await connection.close();
     }
-    const runtime = await createRuntime(config);
+    // Browser tests share a proxy IP. The app integration tests exercise the default limit.
+    const runtime = await createRuntime(config, { passwordLoginLimit: 200 });
     const server = runtime.app.listen(config.PORT, api.hostname);
     try {
       await once(server, 'listening');
