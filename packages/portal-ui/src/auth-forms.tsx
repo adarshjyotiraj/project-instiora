@@ -3,15 +3,19 @@ import {
   changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
+  oidcProviderNames,
   resetPasswordSchema,
   type AuthUser,
+  type OidcProviderName,
 } from "@instiora/shared";
 import { useMutation, type UseQueryResult } from "@tanstack/react-query";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation } from "react-router-dom";
 import type { z } from "zod";
-import { ApiError, authApi, errorMessage, restoreSession, type AuthMethods, type Portal } from "./auth-api";
+import { ApiError, authApi, errorMessage, restoreSession, type Portal } from "./auth-api";
 import { Button, ErrorNotice, InputField, linkClass, StatusNotice } from "./controls";
+import { methodLabels, startProvider, type IdentityOptions } from "./identity-api";
 
 const formClass = "grid gap-4";
 
@@ -27,15 +31,24 @@ export function portalAllowsUser(portal: Portal, user: AuthUser) {
 
 export function SignIn({
   portal,
-  methods,
+  options,
+  invite,
   otherPortalSession,
   onSession,
+  onReturnToPortal,
 }: {
   portal: Portal;
-  methods: UseQueryResult<AuthMethods>;
+  options: UseQueryResult<IdentityOptions>;
+  invite: { code: string; setCode: (code: string) => void };
   otherPortalSession: boolean;
   onSession: (user: AuthUser) => void;
+  onReturnToPortal?: () => void;
 }) {
+  const { search } = useLocation();
+  const callback = new URLSearchParams(search).get("oidc");
+  const [enterInvite, setEnterInvite] = useState(false);
+  const inviteField = useId();
+  const showInvite = enterInvite || Boolean(invite.code);
   const form = useForm<z.input<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
     defaultValues: { identifier: "", password: "" },
@@ -51,70 +64,90 @@ export function SignIn({
     onSuccess: onSession,
     onError: (error) => {
       if (error instanceof ApiError && error.details?.code === "PASSWORD_LOGIN_DISABLED") {
-        void methods.refetch();
+        void options.refetch();
       }
     },
   });
+  const providerStart = useMutation({
+    mutationFn: (provider: OidcProviderName) => startProvider(provider, {
+      portal,
+      ...(invite.code.trim() ? { inviteCode: invite.code.trim() } : {}),
+    }),
+  });
   const { errors } = form.formState;
-  const checking = methods.isPending || methods.isFetching;
-  const passwordAvailable = !checking && !methods.isError && methods.data?.passwordLoginEnabled === true;
+  const checking = options.isPending || options.isFetching;
+  const available = checking || options.isError ? undefined : options.data;
+  const providers = oidcProviderNames.filter((provider) => available?.[`${provider}Enabled`]);
+  const busy = mutation.isPending || providerStart.isPending;
 
   return (
     <>
       <PanelTitle>Sign in</PanelTitle>
-      <form
-        className={formClass}
-        noValidate
-        onSubmit={form.handleSubmit((values) => {
-          if (passwordAvailable && !mutation.isPending) {
-            mutation.mutate(values);
-          }
-        })}
-      >
-        {checking && <StatusNotice>Checking sign-in availability…</StatusNotice>}
-        {!checking && methods.isError && (
-          <ErrorNotice>
-            <p>Sign-in options could not be loaded.</p>
-            <button className={`${linkClass} mt-2`} type="button" onClick={() => void methods.refetch()}>
-              Try again
-            </button>
-          </ErrorNotice>
-        )}
-        {!checking && !methods.isError && !passwordAvailable && (
-          <StatusNotice>Password sign-in is currently disabled.</StatusNotice>
-        )}
-        {mutation.isError && (
-          <ErrorNotice>{errorMessage(mutation.error, "Sign-in failed. Try again.")}</ErrorNotice>
-        )}
-        {!mutation.isError && otherPortalSession && (
-          <ErrorNotice>This account cannot access this portal.</ErrorNotice>
-        )}
-        <InputField
-          {...form.register("identifier")}
-          label="Username or email"
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          disabled={!passwordAvailable || mutation.isPending}
-          error={errors.identifier?.message}
-          required
-        />
-        <InputField
-          {...form.register("password")}
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          disabled={!passwordAvailable || mutation.isPending}
-          error={errors.password?.message}
-          required
-        />
-        <Button type="submit" disabled={!passwordAvailable || mutation.isPending}>
-          {mutation.isPending ? "Signing in…" : "Sign in"}
-        </Button>
-        {passwordAvailable && (
+      {checking && <StatusNotice>Checking sign-in availability…</StatusNotice>}
+      {!checking && options.isError && (
+        <ErrorNotice>
+          <p>Sign-in options could not be loaded.</p>
+          <button className={`${linkClass} mt-2`} type="button" onClick={() => void options.refetch()}>Try again</button>
+        </ErrorNotice>
+      )}
+      {available && !available.passwordLoginEnabled && !providers.length && (
+        <StatusNotice>No sign-in methods are currently available.</StatusNotice>
+      )}
+      {callback === "failed" && <ErrorNotice>Not registered. Contact your admin or use your invite link.</ErrorNotice>}
+      {(callback === "signed-in" || providerStart.isError) && (
+        <ErrorNotice>Provider sign-in could not be completed. Try again.</ErrorNotice>
+      )}
+      {mutation.isError && <ErrorNotice>{errorMessage(mutation.error, "Sign-in failed. Try again.")}</ErrorNotice>}
+      {!mutation.isError && !callback && otherPortalSession && <ErrorNotice>This account cannot access this portal.</ErrorNotice>}
+      {available?.passwordLoginEnabled && !onReturnToPortal && (
+        <form className={formClass} noValidate onSubmit={form.handleSubmit((values) => {
+          if (!busy) mutation.mutate(values);
+        })}>
+          <InputField
+            {...form.register("identifier")}
+            label="Username or email"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            disabled={busy}
+            error={errors.identifier?.message}
+            required
+          />
+          <InputField
+            {...form.register("password")}
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            disabled={busy}
+            error={errors.password?.message}
+            required
+          />
+          <Button type="submit" disabled={busy}>{mutation.isPending ? "Signing in…" : "Sign in"}</Button>
           <Link to="/forgot-password" className={linkClass}>Forgot password?</Link>
-        )}
-      </form>
+        </form>
+      )}
+      {providers.length > 0 && (
+        <div className={formClass}>
+          {!showInvite && (
+            <button className={linkClass} type="button" aria-expanded={showInvite} aria-controls={inviteField}
+              onClick={() => setEnterInvite(true)}>I have an invite</button>
+          )}
+          <div id={inviteField} hidden={!showInvite}>
+            {showInvite && <InputField label="Invite code" name="inviteCode" value={invite.code} onChange={(event) => {
+              setEnterInvite(true);
+              invite.setCode(event.target.value);
+            }} placeholder="Optional" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy} />}
+          </div>
+          {providers.map((provider) => (
+            <Button key={provider} variant="outline" disabled={busy} onClick={() => providerStart.mutate(provider)}>
+              {providerStart.isPending && providerStart.variables === provider
+                ? `Opening ${methodLabels[provider]}…`
+                : `Continue with ${methodLabels[provider]}`}
+            </Button>
+          ))}
+        </div>
+      )}
+      {onReturnToPortal && <Button variant="outline" disabled={busy} onClick={onReturnToPortal}>Return to portal</Button>}
     </>
   );
 }

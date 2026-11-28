@@ -214,7 +214,7 @@ test("password recovery acknowledges a correctly formatted email", async ({ page
   await expect(page.getByRole("status")).toContainText("If an account exists");
 });
 
-test("checking login methods keeps sign-in disabled and reflects availability", async ({ page }) => {
+test("checking login methods keeps password sign-in hidden when it is unavailable", async ({ page }) => {
   const disabled = {
     status: 403,
     json: { error: { code: "PASSWORD_LOGIN_DISABLED", message: "Password sign-in is disabled.", requestId: "test" } },
@@ -231,10 +231,10 @@ test("checking login methods keeps sign-in disabled and reflects availability", 
     releaseMethods = resolve;
   });
 
-  await page.route("**/api/auth/methods", async (route) => {
+  await page.route("**/api/v1/identity/options", async (route) => {
     await delayMethods;
     await route.fulfill({
-      json: { passwordLoginEnabled: false, instituteName: "Instiora" },
+      json: { passwordLoginEnabled: false, googleEnabled: false, microsoftEnabled: false, instituteName: "Instiora" },
     });
   });
   await page.goto("/");
@@ -242,12 +242,12 @@ test("checking login methods keeps sign-in disabled and reflects availability", 
   const status = page.getByRole("status");
   try {
     await expect(status).toContainText("Checking sign-in availability");
-    await expect(submit).toBeDisabled();
+    await expect(submit).toHaveCount(0);
   } finally {
     releaseMethods();
   }
-  await expect(status).toContainText("Password sign-in is currently disabled");
-  await expect(submit).toBeDisabled();
+  await expect(status).toContainText("No sign-in methods are currently available");
+  await expect(submit).toHaveCount(0);
   expect(refreshRequests).toBe(0);
 });
 
@@ -260,13 +260,13 @@ test("sign-in shows disabled status when session refresh is refused", async ({ p
     status: 403,
     json: { error: { code: "PASSWORD_LOGIN_DISABLED", message: "Password sign-in is disabled.", requestId: "test" } },
   }));
-  await page.route("**/api/auth/methods", (route) => route.fulfill({
-    json: { passwordLoginEnabled: false, instituteName: "Instiora" },
+  await page.route("**/api/v1/identity/options", (route) => route.fulfill({
+    json: { passwordLoginEnabled: false, googleEnabled: false, microsoftEnabled: false, instituteName: "Instiora" },
   }));
 
   await page.goto("/");
-  await expect(page.getByRole("status")).toContainText("Password sign-in is currently disabled");
-  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
+  await expect(page.getByRole("status")).toContainText("No sign-in methods are currently available");
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0);
 });
 
 test("resetting a password from a fragment link clears the current session", async ({ page }) => {
@@ -277,8 +277,8 @@ test("resetting a password from a fragment link clears the current session", asy
     status: 401,
     json: { error: { code: "UNAUTHENTICATED", message: "Sign in to continue.", requestId: "test" } },
   };
-  await page.route("**/api/auth/methods", (route) => route.fulfill({
-    json: { passwordLoginEnabled: true, instituteName: "Instiora" },
+  await page.route("**/api/v1/identity/options", (route) => route.fulfill({
+    json: { passwordLoginEnabled: true, googleEnabled: false, microsoftEnabled: false, instituteName: "Instiora" },
   }));
   await page.route("**/api/auth/me", (route) => route.fulfill(sessionActive ? {
     json: { user: { id: "student", displayName: "Demo Student", role: "student", mustChangePassword: false } },
@@ -304,17 +304,25 @@ test("resetting a password from a fragment link clears the current session", asy
 });
 
 test("login methods can be retried after an API error", async ({ page }) => {
-  await page.route("**/api/auth/methods", (route) =>
-    route.fulfill({
-      status: 503,
-      json: { error: { code: "UNAVAILABLE", message: "Unavailable", requestId: "test" } },
-    }),
-    { times: 1 },
+  const signedOut = { status: 401, json: { error: { code: "UNAUTHENTICATED" } } };
+  await page.route("**/api/auth/me", (route) => route.fulfill(signedOut));
+  await page.route("**/api/auth/refresh", (route) => route.fulfill(signedOut));
+  let optionsAvailable = false;
+  const availableOptions = {
+    json: { passwordLoginEnabled: true, googleEnabled: false, microsoftEnabled: false, instituteName: "Instiora" },
+  };
+  const unavailableOptions = {
+    status: 503,
+    json: { error: { code: "UNAVAILABLE", message: "Unavailable", requestId: "test" } },
+  };
+  await page.route("**/api/v1/identity/options", (route) =>
+    route.fulfill(optionsAvailable ? availableOptions : unavailableOptions),
   );
   await page.goto("/");
   await expect(page.getByRole("alert")).toBeVisible();
   const submit = page.getByRole("button", { name: "Sign in", exact: true });
-  await expect(submit).toBeDisabled();
+  await expect(submit).toHaveCount(0);
+  optionsAvailable = true;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(submit).toBeEnabled();
 });

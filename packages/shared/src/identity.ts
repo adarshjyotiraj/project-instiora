@@ -4,6 +4,12 @@ export const roles = ['student', 'teacher', 'admin', 'staff'] as const;
 export const roleSchema = z.enum(roles);
 export type Role = z.infer<typeof roleSchema>;
 
+export const oidcProviderNames = ['google', 'microsoft'] as const;
+export const oidcProviderNameSchema = z.enum(oidcProviderNames);
+export type OidcProviderName = z.infer<typeof oidcProviderNameSchema>;
+export const signInMethodNameSchema = z.enum(['password', ...oidcProviderNames]);
+export type SignInMethodName = z.infer<typeof signInMethodNameSchema>;
+
 const domain = z.string().trim().toLowerCase().regex(
   /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
   'Enter a domain such as college.edu',
@@ -14,10 +20,10 @@ export const identityPolicySchema = z.object({
   google: z.object({ enabled: z.boolean().default(false) }).strict().default({}),
   microsoft: z.object({
     enabled: z.boolean().default(false),
-    allowedTenantIds: z.array(z.string().uuid().toLowerCase()).default([]),
+    allowedTenantIds: z.array(z.string().uuid().toLowerCase()).max(100).default([]),
   }).strict().default({}),
-  allowedEmailDomains: z.array(domain).default([]),
-  personalEmailRoles: z.array(roleSchema).default(['student']),
+  allowedEmailDomains: z.array(domain).max(100).default([]),
+  personalEmailRoles: z.array(roleSchema).max(4).default(['student']),
   inviteTtlDays: z.number().int().min(1).max(30).default(7),
 }).strict();
 
@@ -30,6 +36,7 @@ export const usernameSchema = z.string().trim().toLowerCase().regex(
 
 export const normalizedEmailSchema = z.string().trim().toLowerCase().max(254).email();
 const existingPassword = z.string().min(1, 'Enter your password').max(128);
+export const reauthenticatePasswordSchema = z.object({ password: existingPassword }).strict();
 export const newPasswordSchema = z.string().min(12, 'Use at least 12 characters').max(128);
 
 export const loginSchema = z.object({

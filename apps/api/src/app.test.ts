@@ -4,6 +4,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { parseEnv } from './env.js';
+import type { AuditEvent } from './models/auth.js';
 import { createLogger } from './observability.js';
 
 const developmentEnv = {
@@ -20,11 +21,13 @@ const developmentEnv = {
 };
 const config = parseEnv(developmentEnv);
 
-function appWithReadiness(checkReadiness: () => Promise<boolean>, auditRejectedLogin?: (id: string) => Promise<void>) {
+function appWithReadiness(checkReadiness: () => Promise<boolean>, auditRejectedLogin?: (id: string, event: AuditEvent) => Promise<void>) {
   const auth = Router();
+  const identity = Router();
   auth.post('/login', (_req, res) => { res.sendStatus(204); });
+  identity.get('/oidc/:provider/callback', (_req, res) => { res.sendStatus(204); });
   return createApp({
-    config, auth, logger: createLogger(config), checkReadiness,
+    config, auth, identity, logger: createLogger(config), checkReadiness,
     createRateLimitStore: () => new MemoryStore(), auditRejectedLogin,
   });
 }
@@ -79,9 +82,36 @@ describe('API foundation', () => {
     expect(auditIds).toEqual([disallowed, malformed, invalid].map((result) => result.body.error.requestId));
   });
 
+  it('audits OIDC callback rate limits and malformed reauthentication requests', async () => {
+    const audit: Array<{ id: string; event: AuditEvent }> = [];
+    const app = appWithReadiness(async () => true, async (id, event) => { audit.push({ id, event }); });
+    for (let count = 0; count < 30; count++) {
+      await request(app).get('/api/v1/identity/oidc/google/callback').expect(204);
+    }
+    const throttled = await request(app).get('/api/v1/identity/oidc/google/callback').expect(429);
+    const malformed = await request(app).post('/api/v1/identity/reauth/password').type('json').send('{invalid').expect(400);
+    expect(audit).toEqual([
+      { id: throttled.body.error.requestId, event: 'login_failed' },
+      { id: malformed.body.error.requestId, event: 'identity_reauth_failed' },
+    ]);
+  });
+
   it('rejects non-HTTPS, insecure cookies and missing SMTP in production', () => {
     expect(() => parseEnv({ ...developmentEnv, NODE_ENV: 'production' })).toThrow(
       expect.objectContaining({ message: expect.stringMatching(/COOKIE_SECURE[^]*SMTP_URL/) }),
     );
+  });
+
+  it('validates OIDC provider credentials and builds a separate configuration per provider', () => {
+    expect(() => parseEnv({ ...developmentEnv, GOOGLE_OIDC_CLIENT_ID: 'college-google' }))
+      .toThrow(/GOOGLE_OIDC_REDIRECT_URI/);
+    const configured = parseEnv({
+      ...developmentEnv,
+      MICROSOFT_OIDC_CLIENT_ID: 'college-microsoft',
+      MICROSOFT_OIDC_CLIENT_SECRET: 'server-only-secret',
+      MICROSOFT_OIDC_REDIRECT_URI: 'http://localhost:5174/api/v1/identity/oidc/microsoft/callback',
+    });
+    expect(configured).toHaveProperty('oidc.microsoft.clientId', 'college-microsoft');
+    expect(configured).not.toHaveProperty('oidc.google');
   });
 });

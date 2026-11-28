@@ -1,3 +1,4 @@
+import { oidcProviderNames, type OidcProviderName } from '@instiora/shared';
 import { fileURLToPath } from 'node:url';
 import { config as loadDotenv } from 'dotenv';
 import { z } from 'zod';
@@ -5,8 +6,12 @@ import { Types } from 'mongoose';
 
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 const httpUrl = z.string().url().refine((value) => {
-  const url = new URL(value);
-  return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash;
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash;
+  } catch {
+    return false;
+  }
 }, 'Use an HTTP(S) URL without credentials, a query or a fragment');
 
 const originSchema = httpUrl.transform((value) => new URL(value)).refine(
@@ -40,6 +45,15 @@ const envSchema = z.object({
   STAFF_WEB_URL: httpUrl.transform((value) => new URL(value.endsWith('/') ? value : value + '/')),
   SMTP_URL: z.string().url().regex(/^smtps?:\/\//).optional(),
   SMTP_FROM: z.string().email().optional(),
+  GOOGLE_OIDC_CLIENT_ID: z.string().trim().min(1).max(512).optional(),
+  GOOGLE_OIDC_CLIENT_SECRET: z.string().min(1).max(512).optional(),
+  GOOGLE_OIDC_REDIRECT_URI: httpUrl.transform((value) => new URL(value)).optional(),
+  MICROSOFT_OIDC_CLIENT_ID: z.string().trim().min(1).max(512).optional(),
+  MICROSOFT_OIDC_CLIENT_SECRET: z.string().min(1).max(512).optional(),
+  MICROSOFT_OIDC_REDIRECT_URI: httpUrl.transform((value) => new URL(value)).optional(),
+  TWILIO_ACCOUNT_SID: z.string().regex(/^AC[a-fA-F0-9]{32}$/).optional(),
+  TWILIO_AUTH_TOKEN: z.string().regex(/^[a-fA-F0-9]{32}$/).optional(),
+  TWILIO_FROM_NUMBER: z.string().regex(/^\+[1-9]\d{7,14}$/).optional(),
   SENTRY_DSN: z.string().url().optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 }).superRefine((value, context) => {
@@ -50,6 +64,36 @@ const envSchema = z.object({
   });
   if (Boolean(value.SMTP_URL) !== Boolean(value.SMTP_FROM)) {
     issue('SMTP_URL', 'Configure both SMTP_URL and SMTP_FROM for password reset delivery');
+  }
+  if ([value.TWILIO_ACCOUNT_SID, value.TWILIO_AUTH_TOKEN, value.TWILIO_FROM_NUMBER].some(Boolean) &&
+      ![value.TWILIO_ACCOUNT_SID, value.TWILIO_AUTH_TOKEN, value.TWILIO_FROM_NUMBER].every(Boolean)) {
+    issue('TWILIO_ACCOUNT_SID', 'Configure all three Twilio settings for SMS delivery');
+  }
+  for (const provider of oidcProviderNames) {
+    const prefix = provider === 'google' ? 'GOOGLE_OIDC' : 'MICROSOFT_OIDC';
+    const clientId = value[`${prefix}_CLIENT_ID`];
+    const secret = value[`${prefix}_CLIENT_SECRET`];
+    const redirect = value[`${prefix}_REDIRECT_URI`];
+    if (clientId || secret || redirect) {
+      if (!clientId) issue(`${prefix}_CLIENT_ID`, 'Configure the provider client ID');
+      if (!secret) issue(`${prefix}_CLIENT_SECRET`, 'Configure the provider client secret');
+      if (!redirect) issue(`${prefix}_REDIRECT_URI`, 'Configure the provider redirect URI');
+    }
+    if (redirect) {
+      if (!value.WEB_ORIGINS.includes(redirect.origin)) {
+        issue(`${prefix}_REDIRECT_URI`, 'The public URL origin must be in WEB_ORIGINS');
+      }
+      if (redirect.pathname !== `/api/v1/identity/oidc/${provider}/callback`) {
+        issue(`${prefix}_REDIRECT_URI`, 'Use the provider callback path');
+      }
+      if ([value.STUDENT_WEB_URL, value.STAFF_WEB_URL].some((url) =>
+        url.hostname !== redirect.hostname || url.protocol !== redirect.protocol)) {
+        issue(`${prefix}_REDIRECT_URI`, 'The callback and both portals must share a host and protocol');
+      }
+      if (redirect.hostname !== 'localhost' && redirect.protocol !== 'https:') {
+        issue(`${prefix}_REDIRECT_URI`, 'Use HTTPS or HTTP localhost for development');
+      }
+    }
   }
 
   for (const [key, url] of [
@@ -67,13 +111,37 @@ const envSchema = z.object({
       issue('WEB_ORIGINS', 'Production requires HTTPS origins');
     }
   }
+}).transform((value) => {
+  const {
+    GOOGLE_OIDC_CLIENT_ID, GOOGLE_OIDC_CLIENT_SECRET, GOOGLE_OIDC_REDIRECT_URI,
+    MICROSOFT_OIDC_CLIENT_ID, MICROSOFT_OIDC_CLIENT_SECRET, MICROSOFT_OIDC_REDIRECT_URI,
+    ...config
+  } = value;
+  const oidc: Partial<Record<OidcProviderName, { clientId: string; clientSecret: string; redirectUri: URL }>> = {};
+  if (GOOGLE_OIDC_CLIENT_ID && GOOGLE_OIDC_CLIENT_SECRET && GOOGLE_OIDC_REDIRECT_URI) {
+    oidc.google = {
+      clientId: GOOGLE_OIDC_CLIENT_ID, clientSecret: GOOGLE_OIDC_CLIENT_SECRET, redirectUri: GOOGLE_OIDC_REDIRECT_URI,
+    };
+  }
+  if (MICROSOFT_OIDC_CLIENT_ID && MICROSOFT_OIDC_CLIENT_SECRET && MICROSOFT_OIDC_REDIRECT_URI) {
+    oidc.microsoft = {
+      clientId: MICROSOFT_OIDC_CLIENT_ID, clientSecret: MICROSOFT_OIDC_CLIENT_SECRET,
+      redirectUri: MICROSOFT_OIDC_REDIRECT_URI,
+    };
+  }
+  return { ...config, oidc };
 });
 
 export type ApiConfig = z.output<typeof envSchema>;
 
 export function parseEnv(environment: NodeJS.ProcessEnv): ApiConfig {
   const data = { ...environment };
-  for (const key of ['SMTP_URL', 'SMTP_FROM', 'SENTRY_DSN']) {
+  for (const key of [
+    'SMTP_URL', 'SMTP_FROM', 'SENTRY_DSN',
+    'GOOGLE_OIDC_CLIENT_ID', 'GOOGLE_OIDC_CLIENT_SECRET', 'GOOGLE_OIDC_REDIRECT_URI',
+    'MICROSOFT_OIDC_CLIENT_ID', 'MICROSOFT_OIDC_CLIENT_SECRET', 'MICROSOFT_OIDC_REDIRECT_URI',
+    'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_NUMBER',
+  ]) {
     if (data[key] === '') delete data[key];
   }
   const parsed = envSchema.safeParse(data);

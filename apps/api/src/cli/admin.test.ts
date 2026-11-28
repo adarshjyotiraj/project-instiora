@@ -41,7 +41,9 @@ describe('admin and seed CLI', () => {
     const admins = await models.User.find({ instituteId, role: 'admin' }).select('+passwordHash').lean();
     expect(admins).toHaveLength(1);
     expect(admins[0]?.mustChangePassword).toBe(true);
-    expect(await verifyPassword(admins[0]!.passwordHash, profile.password)).toBe(true);
+    const hash = admins[0]?.passwordHash;
+    expect(hash).toBeDefined();
+    expect(await verifyPassword(hash!, profile.password)).toBe(true);
   });
 
   it('refuses the production seed command before connecting to the database', async () => {

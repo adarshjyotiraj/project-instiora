@@ -1,6 +1,6 @@
 # Instiora
 
-Instiora is a college ERP with separate student and staff portals. Phase 1 adds academic setup, teacher attendance and marks, student academic views, and an institute attendance dashboard. See the [architecture](docs/ARCHITECTURE.md) and [assumptions](docs/ASSUMPTIONS.md) for phase boundaries.
+Instiora is a college ERP with separate student and staff portals. It includes academic setup, teacher attendance and marks, student academic views, an institute attendance dashboard, and administrator-managed sign-in. See the [architecture](docs/ARCHITECTURE.md) and [assumptions](docs/ASSUMPTIONS.md) for phase boundaries.
 
 ## Local configuration
 
@@ -91,6 +91,18 @@ Run `docker compose exec api-1 node apps/api/dist/cli/seed.js` with Compose or `
 | Student, first sign-in requires a password change | `demo.first` | `InstioraFirstTest!23` |
 
 To test password reset with Mailpit, request a link for `student@instiora.test` from the student portal or `admin@instiora.test` from the staff portal.
+
+### Google and Microsoft sign-in
+
+Register web applications with Google and Microsoft Entra. For Microsoft, select the account type that supports both organizational directories and personal Microsoft accounts. Add the `email` and `xms_edov` optional ID-token claims in Entra if the institute wants verified institutional email auto-linking. Some tenants and user accounts omit these claims, in which case the administrator can issue an invite.
+
+Set each provider's `*_OIDC_CLIENT_ID`, `*_OIDC_CLIENT_SECRET`, and `*_OIDC_REDIRECT_URI` in `.env`. For the local Compose gateway, the registered redirect URIs are `http://localhost:8080/api/v1/identity/oidc/google/callback` and `http://localhost:8080/api/v1/identity/oidc/microsoft/callback`. For native development use `http://localhost:4000` as the callback origin and add that origin to `WEB_ORIGINS`. Both portals and the callback use the same host name. In production, use your public HTTPS gateway URL.
+
+Sign in as an administrator and open **Identity** to enable either provider, enter the permitted domains and Microsoft tenant IDs, set the roles permitted to use personal identities, and choose an invite lifetime. Keep password sign-in enabled until the administrator has linked and tested another sign-in method. A user manages their own linked methods under **Profile & settings**.
+
+Use **Identity** to find registered accounts, issue or re-issue invites, change student login emails, or generate temporary passwords. Printed invites can be handed to students who have no registered email address. SMTP sends email invites. SMS delivery uses `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER`. Delivery failure is reported alongside the invite so an administrator can re-issue it using another channel. Printed links, codes, and generated passwords appear only in the issuing response.
+
+For bulk registration, upload a CSV with a header row. `username` and `displayName` are required. Optional fields include `email`, `phone`, `admissionNumber` and `batchId`. Import results identify failed rows so they can be corrected and submitted again. An email is required for email delivery, and SMS delivery uses an international phone number. Users with a temporary password choose a new password at first sign-in.
 
 ## Academic setup
 

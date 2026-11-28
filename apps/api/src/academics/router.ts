@@ -1,7 +1,5 @@
-import type { AuthUser } from '@instiora/shared';
 import { Router } from 'express';
-import { createRequireAuth } from '../auth/router.js';
-import { AppError } from '../errors.js';
+import { createRequireAuth, requireExpectedActor } from '../auth/router.js';
 import type { AcademicDependencies } from './access.js';
 import { createAcademicEnrollmentsRouter } from './enrollments-router.js';
 import { createAcademicPeopleRouter } from './people-router.js';
@@ -17,14 +15,7 @@ export function createAcademicRouter(deps: AcademicDependencies) {
     next();
   });
   router.use(createRequireAuth(deps));
-  router.use((req, res, next) => {
-    const expectedActor = req.get('X-Instiora-Actor');
-    const { id, role } = res.locals.user as AuthUser;
-    if (expectedActor !== undefined && expectedActor !== `${id}:${role}`) {
-      throw new AppError(409, 'SESSION_CHANGED', 'Your account changed. Review the current account before continuing.');
-    }
-    next();
-  });
+  router.use(requireExpectedActor);
   router.use(createAcademicPeopleRouter(deps));
   router.use(createAcademicSettingsRouter(deps));
   router.use(createAcademicEnrollmentsRouter(deps));

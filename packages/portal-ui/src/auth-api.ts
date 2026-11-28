@@ -2,11 +2,6 @@ import type { AuthUser } from "@instiora/shared";
 
 export type Portal = "student" | "staff";
 
-export interface AuthMethods {
-  instituteName: string;
-  passwordLoginEnabled: boolean;
-}
-
 interface Session {
   user: AuthUser;
 }
@@ -64,7 +59,6 @@ export function errorMessage(error: unknown, fallback: string): string {
 }
 
 export const authApi = {
-  methods: () => authRequest<AuthMethods>("methods", "GET"),
   me: () => authRequest<Session>("me", "GET"),
   refresh: () => authRequest<Session>("refresh", "POST"),
   login: (body: { identifier: string; password: string; portal: Portal }) =>

@@ -33,6 +33,16 @@ An access JWT lasts 15 minutes. The server verifies the tenant claim, session, a
 
 The forced-change screen is required for temporary passwords. A password change or reset revokes existing sessions by increasing the credential version and updating session records. Reset tokens expire after 30 minutes and only their hashes are stored in MongoDB. The queue payload is encrypted and the worker delivers through SMTP with retries. Reset links use the configured public URL for the user’s portal and put the token in the URL fragment, which browsers omit from HTTP requests. Audit records cover login, failed login, logout of an active session, password changes and resets, and refresh replay.
 
+## Identity and invitations
+
+The authentication settings live on the institute record. `/api/v1/identity/options` exposes the institute name and the intersection of administrator-enabled providers and server configuration. The remaining settings require an administrator session. Password sign-in, invite issuance, provider linking, and policy changes serialize against the institute's identity settings so a concurrent policy edit cannot admit a stale sign-in.
+
+Google and Microsoft use Authorization Code with PKCE through `openid-client`. Authorization attempts live in MongoDB and expire after five minutes. Each attempt is consumed once and requires its state and a browser-bound `SameSite=Lax` context cookie. The provider adapter validates the ID token, nonce, and OAuth grant. A successful callback creates the same access and refresh cookies used for password sign-in. Google links use `sub`, Microsoft links use `tid` and `oid`, and the user and role are resolved from the database. Institutional first-link matching requires trusted provider claims and a pre-registered email. Once linked, mutable addresses do not resolve the account.
+
+Invites grant a pre-registered user permission to link a provider under the institute's current policy. The code is random and stored as a digest. Issue, reissue, and redemption use MongoDB transactions and redemption applies the link and audit in the same transaction. Print and SMS can be used for students without a registered email address. The delivery address is never a provider identity key. Printable links use a fragment to stay out of access logs and the portal removes the fragment after reading it. Redis rate limits sign-in starts, callbacks and password reauthentication across replicas.
+
+Managing linked methods requires a recent proof from an existing enabled method in the active session. A user must retain an enabled sign-in method. Unlinking revokes sessions created with that method and clears matching reauthentication proofs. Invite and account provisioning, policy changes, provider linking and unlinking, and rejected attempts are written to the tenant's audit log.
+
 ## Academic records and access
 
 `/api/academics` requires an active session and enforces the temporary-password gate. Admin routes manage academic setup. Teacher routes verify slot assignment, then resolve enrollments from the slot's term, batch and subject. Student routes derive the student ID from the current session and scope timetable entries to matching enrollments. The student term picker uses `/api/academics/student/terms`, which lists enrolled terms with the newest start date first. Each lookup and aggregation is tenant-scoped. Lists return `items`, `page`, `limit`, and `total`. The student dashboard uses capped previews and links to the full lists.
@@ -43,6 +53,6 @@ Terms, batches, subjects, student profiles, enrollments, timetable slots, attend
 
 ## Phase boundaries
 
-Phase 1B adds Google and Microsoft OpenID Connect, provider links, identity policy administration, and invites. The identity settings schema already holds policy defaults. Later phases add fees, communication, S3-backed uploads, campus services, and operational hardening.
+Later phases add fees, communication, S3-backed uploads, campus services, and operational hardening.
 
 Vitest and Supertest cover shared rules, authentication, CLI behavior, academic validation, role and ownership boundaries, and persistence. Playwright runs both portals with the real API, a disposable MongoDB replica set, and Redis. It exercises teacher writes, student views and contact updates, account switches across tabs, and administrator attendance and setup. GitHub Actions runs lint, typecheck, Vitest, a production build, and Playwright.

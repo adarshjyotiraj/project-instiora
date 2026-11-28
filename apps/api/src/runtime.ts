@@ -1,11 +1,19 @@
 import mongoose from 'mongoose';
 import { Redis } from 'ioredis';
 import { RedisStore, type RedisReply } from 'rate-limit-redis';
+import { Router } from 'express';
 import { createApp } from './app.js';
 import { createAcademicModels } from './academics/models.js';
 import { createAcademicRouter } from './academics/router.js';
 import { createAuthRouter } from './auth/router.js';
 import type { ApiConfig } from './env.js';
+import { createIdentityInviteDelivery } from './identity/invite-delivery.js';
+import { getIdentityInviteModel } from './identity/invite.js';
+import { createIdentityMethodsRouter } from './identity/methods.js';
+import { createOidcProviders } from './identity/oidc-provider.js';
+import { createOidcRouter } from './identity/oidc-router.js';
+import { createOidcStateModel } from './identity/oidc-state.js';
+import { createIdentityProvisioningRouter } from './identity/provisioning-router.js';
 import { createAuthModels } from './models/auth.js';
 import { configureErrorReporting, createLogger } from './observability.js';
 import { createPasswordResetMail } from './password-reset-mail.js';
@@ -43,7 +51,9 @@ export async function createRuntime(config: ApiConfig) {
     await redis.connect();
     const models = createAuthModels(connection);
     const academics = createAcademicModels(connection);
-    await Promise.all([models.initialize(), academics.initialize()]);
+    const invites = getIdentityInviteModel(connection);
+    const states = createOidcStateModel(connection);
+    await Promise.all([models.initialize(), academics.initialize(), invites.init(), states.init()]);
     const session = { models, instituteId: config.TENANT_INSTITUTE_ID, jwtSecret: config.JWT_SECRET };
 
     const mail = createPasswordResetMail(config, redis, logger);
@@ -54,8 +64,20 @@ export async function createRuntime(config: ApiConfig) {
         sendPasswordReset: mail.send,
         onPasswordResetSendError: () => logger.warn('Could not queue password reset email'),
       });
+      const configuredProviders = new Set(Object.keys(config.oidc) as Array<keyof ApiConfig['oidc']>);
+      const identity = Router();
+      identity.use(createOidcRouter({
+        ...session, states, invites, providers: createOidcProviders(config.oidc), secureCookies: config.COOKIE_SECURE,
+        studentWebUrl: config.STUDENT_WEB_URL, staffWebUrl: config.STAFF_WEB_URL,
+      }));
+      identity.use(await createIdentityMethodsRouter({ ...session, configuredProviders }));
+      identity.use('/admin', createIdentityProvisioningRouter({
+        ...session, academics, invites, configuredProviders,
+        studentUrl: config.STUDENT_WEB_URL.href, staffUrl: config.STAFF_WEB_URL.href,
+        delivery: createIdentityInviteDelivery(config),
+      }));
       const app = createApp({
-        config, auth, logger,
+        config, auth, identity, logger,
         academics: createAcademicRouter({ ...session, academics, timeZone: config.INSTITUTE_TIME_ZONE }),
         checkReadiness: async () => {
           if (connection.readyState !== 1 || redis.status !== 'ready' || !connection.db) return false;
@@ -70,8 +92,8 @@ export async function createRuntime(config: ApiConfig) {
           sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<RedisReply>,
         }),
         captureError: errors.capture,
-        async auditRejectedLogin(requestId) {
-          await models.AuditLog.create({ instituteId: config.TENANT_INSTITUTE_ID, event: 'login_failed', requestId });
+        async auditRejectedLogin(requestId, event) {
+          await models.AuditLog.create({ instituteId: config.TENANT_INSTITUTE_ID, event, requestId });
         },
       });
 

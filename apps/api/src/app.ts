@@ -8,16 +8,18 @@ import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import type { ApiConfig } from './env.js';
 import { AppError, handleErrors, notFound } from './errors.js';
+import type { AuditEvent } from './models/auth.js';
 
 interface AppDependencies {
   config: ApiConfig;
   auth: Router;
   academics?: Router;
+  identity?: Router;
   logger: Logger;
   checkReadiness: () => Promise<boolean>;
   createRateLimitStore: (kind: string) => Store;
   captureError?: (error: unknown, requestId: string) => void;
-  auditRejectedLogin?: (requestId: string) => Promise<void>;
+  auditRejectedLogin?: (requestId: string, event: AuditEvent) => Promise<void>;
 }
 
 export function createApp(deps: AppDependencies) {
@@ -57,12 +59,22 @@ export function createApp(deps: AppDependencies) {
     res.set('Cache-Control', 'no-store').status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'unavailable' });
   });
 
-  app.post('/api/auth/login', (_req, res, next) => {
-    res.locals.loginAttempt = true;
+  const auditAttempt = (event: AuditEvent): RequestHandler => (_req, res, next) => {
+    res.locals.attemptAuditEvent = event;
     next();
-  });
-  const auditLoginRejection: ErrorRequestHandler = async (error, _req, res, next) => {
-    if (res.locals.loginAttempt) await deps.auditRejectedLogin?.(String(res.locals.requestId));
+  };
+  app.post('/api/auth/login', auditAttempt('login_failed'));
+  if (deps.identity) {
+    app.post('/api/v1/identity/oidc/:provider/start', auditAttempt('login_failed'));
+    app.get('/api/v1/identity/oidc/:provider/callback', auditAttempt('login_failed'));
+    app.post('/api/v1/identity/reauth/password', auditAttempt('identity_reauth_failed'));
+  }
+  const auditLoginRejection: ErrorRequestHandler = async (error, req, res, next) => {
+    if (res.locals.attemptAuditEvent) {
+      await deps.auditRejectedLogin?.(String(res.locals.requestId), res.locals.attemptAuditEvent as AuditEvent).catch(() => {
+        req.log?.error('Could not record authentication rejection');
+      });
+    }
     next(error);
   };
 
@@ -108,6 +120,14 @@ export function createApp(deps: AppDependencies) {
   auth.use(deps.auth);
 
   app.use('/api/auth', auth);
+  if (deps.identity) {
+    const identity = express.Router();
+    identity.post('/oidc/:provider/start', authLimiter('oidc-start', 20, 15 * 60_000));
+    identity.get('/oidc/:provider/callback', authLimiter('oidc-callback', 30, 15 * 60_000));
+    identity.post('/reauth/password', authLimiter('reauth-password', 12, 15 * 60_000));
+    identity.use(express.json({ limit: '256kb', strict: true }), rejectInvalidKeys, auditLoginRejection, deps.identity);
+    app.use('/api/v1/identity', identity);
+  }
   if (deps.academics) {
     app.use('/api/academics', express.json({ limit: '32kb', strict: true }), rejectInvalidKeys, deps.academics);
   }

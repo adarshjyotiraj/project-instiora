@@ -4,9 +4,9 @@ import { useId } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { formatDate, LoadState, PageHeading, useAcademicQuery } from "./academic-ui";
-import { academicRequest, errorMessage } from "./auth-api";
-import { ChangePassword } from "./auth-forms";
+import { academicRequest, errorMessage, type Portal } from "./auth-api";
 import { Button, ErrorNotice, InputField, StatusNotice } from "./controls";
+import { ProfileMethods } from "./profile-methods";
 
 type ContactValues = { mobile: string; address: string };
 
@@ -98,7 +98,7 @@ function ProfileDetails({ profile }: { profile: AcademicProfile }) {
   );
 }
 
-export function ProfilePage({ user, onSession }: { user: AuthUser; onSession: (user: AuthUser) => void }) {
+export function ProfilePage({ portal, user, onSession }: { portal: Portal; user: AuthUser; onSession: (user: AuthUser) => void }) {
   const profile = useAcademicQuery<AcademicProfile>(user, "profile");
 
   return (
@@ -108,9 +108,7 @@ export function ProfilePage({ user, onSession }: { user: AuthUser; onSession: (u
       {profile.data && <ProfileDetails profile={profile.data} />}
       <div className="academic-grid">
         {profile.data?.role === "student" && <ContactForm user={user} profile={profile.data} />}
-        <section className="academic-card" aria-label="Password">
-          <ChangePassword user={user} onSession={onSession} />
-        </section>
+        <ProfileMethods portal={portal} user={user} onSession={onSession} />
       </div>
     </div>
   );

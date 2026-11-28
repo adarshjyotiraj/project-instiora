@@ -169,6 +169,12 @@ describe('password authentication', () => {
     expect(await models.AuditLog.countDocuments({ instituteId, event: 'login_failed' })).toBe(1);
   });
 
+  it('does not create a password via account recovery for an SSO-only registration', async () => {
+    await models.User.updateOne({ instituteId, username: 'test.student' }, { $unset: { passwordHash: 1 } });
+    await request(app).post(`${base}/forgot-password`).send({ email: 'student@example.test' }).expect(204);
+    expect(sentTokens.size).toBe(0);
+  });
+
   it('audits invalid login fields without retaining submitted identifiers', async () => {
     const identifier = 'student@example.test';
     await request(app).post(`${base}/login`).send({ identifier }).expect(400);

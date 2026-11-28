@@ -1,3 +1,4 @@
+import type { SignInMethodName } from '@instiora/shared';
 import type { Request, Response } from 'express';
 import type { ClientSession } from 'mongoose';
 import type { RefreshSession, User } from '../models/auth.js';
@@ -62,20 +63,35 @@ export function clearSessionCookies(res: Response, secure: boolean) {
   res.clearCookie(refreshCookie, { ...options, path: refreshPath });
 }
 
-export async function activeSession(
+export function activeSessionQuery(
   { models, instituteId }: SessionDependencies,
+  input: { sessionId: string; userId: string; version: number },
+) {
+  return {
+    model: models.RefreshSession,
+    filter: {
+      _id: input.sessionId,
+      instituteId,
+      userId: input.userId,
+      credentialVersion: input.version,
+      expiresAt: { $gt: new Date() },
+      revokedAt: null,
+    },
+  };
+}
+
+export async function activeSession(
+  deps: SessionDependencies,
   input: { sessionId: string; userId: string; version: number },
   session?: ClientSession,
 ) {
-  const query = models.RefreshSession.exists({
-    _id: input.sessionId,
-    instituteId,
-    userId: input.userId,
-    credentialVersion: input.version,
-    expiresAt: { $gt: new Date() },
-    revokedAt: null,
-  });
+  const { model, filter } = activeSessionQuery(deps, input);
+  const query = model.findOne(filter).lean();
   return session ? query.session(session) : query;
+}
+
+function forSignInMethod(user: User, method: SignInMethodName | undefined): User {
+  return method === undefined || method === 'password' ? user : { ...user, mustChangePassword: false };
 }
 
 export async function readAuthenticatedUser(deps: SessionDependencies, req: Request, includePassword = false) {
@@ -96,7 +112,7 @@ export async function readAuthenticatedUser(deps: SessionDependencies, req: Requ
   if (!user || !session) {
     throw unauthenticated();
   }
-  return { user, claims };
+  return { user: forSignInMethod(user, session.method), claims };
 }
 
 async function issueCookies(
@@ -121,11 +137,14 @@ async function issueCookies(
   return { accessToken, refreshToken, expiresAt };
 }
 
-export async function startSession(deps: SessionDependencies, user: User, session: ClientSession) {
+export async function startSession(
+  deps: SessionDependencies, user: User, session: ClientSession, method: SignInMethodName = 'password',
+) {
   const [record] = await deps.models.RefreshSession.create([{
     instituteId: deps.instituteId,
     userId: user._id,
     credentialVersion: user.credentialVersion,
+    method,
     expiresAt: new Date(Date.now() + refreshLifetimeMs),
   }], { session });
   return issueCookies(deps, record!, session);
@@ -172,7 +191,7 @@ export async function rotateSession(deps: SessionDependencies, req: Request, res
       { session },
     );
     await models.RefreshToken.updateOne({ _id: token._id, instituteId }, { $set: { usedAt: now } }, { session });
-    return { user, cookies: await issueCookies(deps, currentSession, session) };
+    return { user: forSignInMethod(user, currentSession.method), cookies: await issueCookies(deps, currentSession, session) };
   });
   if (!result) {
     throw unauthenticated();

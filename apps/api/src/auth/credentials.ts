@@ -6,6 +6,7 @@ import {
   type AuthDependencies,
   invalidCredentials,
   invalidResetToken,
+  lockIdentityPolicy,
   unauthenticated,
   writeAudit,
 } from './context.js';
@@ -80,12 +81,17 @@ export async function loginWithPassword(
   const allowedRoles = portal === 'student' ? ['student'] : portal === 'staff' ? staffRoles : undefined;
   const correctPortal = user && (!allowedRoles || allowedRoles.includes(user.role));
   const locked = user?.lockedUntil && user.lockedUntil.getTime() > Date.now();
-  if (!user || !valid || locked || !correctPortal) {
+  if (!user?.passwordHash || !valid || locked || !correctPortal) {
     // A failed attempt in the wrong portal should not penalize the account.
     await recordFailedLogin(deps, res, user, !valid && !locked && !!correctPortal);
     throw invalidCredentials();
   }
   const result = await models.connection.transaction(async (session) => {
+    const { settings } = await lockIdentityPolicy(deps, session);
+    if (!settings.passwordLoginEnabled) {
+      await writeAudit(deps, res, 'login_failed', user._id, session);
+      return;
+    }
     const filter: FilterQuery<User> = {
       _id: user._id,
       instituteId,
@@ -128,7 +134,7 @@ export async function changePassword(
   { currentPassword, newPassword }: { currentPassword: string; newPassword: string },
 ) {
   const { user, claims } = await readAuthenticatedUser(deps, req, true);
-  if (!await verifyPassword(user.passwordHash, currentPassword)) {
+  if (!user.passwordHash || !await verifyPassword(user.passwordHash, currentPassword)) {
     await writeAudit(deps, res, 'password_change_failed', user._id);
     throw new AppError(401, 'INVALID_CREDENTIALS', 'The current password is incorrect.');
   }
@@ -138,6 +144,7 @@ export async function changePassword(
   const { models, instituteId } = deps;
   const passwordHash = await hashPassword(newPassword);
   const result = await models.connection.transaction(async (session) => {
+    if (!(await lockIdentityPolicy(deps, session)).settings.passwordLoginEnabled) throw unauthenticated();
     if (!await activeSession(deps, claims, session)) {
       return;
     }
@@ -165,7 +172,7 @@ export async function requestPasswordReset(deps: AuthDependencies, email: string
   const token = createOpaqueToken();
   const expiresAt = new Date(Date.now() + resetLifetimeMs);
   const user = await models.User.findOneAndUpdate(
-    { instituteId, email: email.trim().toLowerCase(), active: true },
+    { instituteId, email: email.trim().toLowerCase(), active: true, passwordHash: { $type: 'string' } },
     { $set: { resetTokenHash: digestToken(token), resetExpiresAt: expiresAt } },
   ).select('email role').lean();
   if (user?.email) {
@@ -179,12 +186,13 @@ export async function requestPasswordReset(deps: AuthDependencies, email: string
 
 export async function resetPassword(deps: AuthDependencies, res: Response, token: string, newPassword: string) {
   const { models, instituteId } = deps;
-  const baseFilter = { instituteId, active: true, resetTokenHash: digestToken(token) };
+  const baseFilter = { instituteId, active: true, resetTokenHash: digestToken(token), passwordHash: { $type: 'string' } };
   if (!await models.User.exists({ ...baseFilter, resetExpiresAt: { $gt: new Date() } })) {
     throw invalidResetToken();
   }
   const passwordHash = await hashPassword(newPassword);
   const updated = await models.connection.transaction(async (session) => {
+    if (!(await lockIdentityPolicy(deps, session)).settings.passwordLoginEnabled) throw invalidResetToken();
     const user = await models.User.findOneAndUpdate(
       { ...baseFilter, resetExpiresAt: { $gt: new Date() } },
       replacePassword(passwordHash),

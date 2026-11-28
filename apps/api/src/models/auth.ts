@@ -2,7 +2,11 @@ import {
   identityPolicySchema,
   type IdentityPolicy,
   normalizedEmailSchema,
+  oidcProviderNames,
   roles,
+  signInMethodNameSchema,
+  type OidcProviderName,
+  type SignInMethodName,
   usernameSchema,
 } from '@instiora/shared';
 import { Schema, type Connection, type Model, type Types } from 'mongoose';
@@ -12,7 +16,16 @@ export interface Institute {
   instituteId: Types.ObjectId;
   name: string;
   settings: IdentityPolicy;
+  identityRevision: number;
   bootstrapAdminId?: Types.ObjectId;
+}
+
+export interface AuthProviderLink {
+  provider: OidcProviderName;
+  subject: string;
+  tenantId?: string;
+  email?: string;
+  linkedAt: Date;
 }
 
 export interface User {
@@ -23,7 +36,8 @@ export interface User {
   email?: string;
   role: (typeof roles)[number];
   active: boolean;
-  passwordHash: string;
+  passwordHash?: string;
+  authProviders: AuthProviderLink[];
   mustChangePassword: boolean;
   credentialVersion: number;
   failedLoginCount: number;
@@ -40,6 +54,9 @@ export interface RefreshSession {
   expiresAt: Date;
   revokedAt: Date | null;
   lastRefreshedAt: Date;
+  method: SignInMethodName;
+  reauthenticatedAt?: Date;
+  reauthenticatedWith?: SignInMethodName;
 }
 
 interface RefreshToken {
@@ -50,16 +67,14 @@ interface RefreshToken {
   usedAt: Date | null;
 }
 
-export type AuditEvent =
-  | 'attendance_updated'
-  | 'login'
-  | 'login_failed'
-  | 'logout'
-  | 'mark_updated'
-  | 'password_change_failed'
-  | 'password_changed'
-  | 'password_reset'
-  | 'refresh_reuse';
+const auditEvents = [
+  'attendance_updated', 'login', 'login_failed', 'logout', 'mark_updated', 'password_change_failed',
+  'password_changed', 'password_reset', 'refresh_reuse', 'identity_linked', 'identity_link_failed',
+  'identity_unlinked', 'identity_unlink_failed', 'identity_reauthenticated', 'identity_reauth_failed',
+  'identity_policy_changed', 'identity_invite_issued', 'identity_invite_reissued', 'identity_invite_revoked',
+  'identity_registration_csv', 'identity_password_reset', 'identity_email_changed', 'identity_role_changed',
+] as const;
+export type AuditEvent = (typeof auditEvents)[number];
 
 interface AuditLog {
   instituteId: Types.ObjectId;
@@ -107,9 +122,18 @@ const instituteSchema = new Schema<Institute>({
     default: () => ({}),
     validate: (value: { toObject(): unknown }) => identityPolicySchema.safeParse(value.toObject()).success,
   },
+  identityRevision: { type: Number, default: 0, select: false },
   bootstrapAdminId: { type: Schema.Types.ObjectId, select: false },
 }, { collection: 'institutes', timestamps: true, strict: 'throw', autoIndex: true });
 instituteSchema.index({ instituteId: 1 }, { unique: true });
+
+const authProviderSchema = new Schema<AuthProviderLink>({
+  provider: { type: String, enum: [...oidcProviderNames], required: true },
+  subject: { type: String, required: true, maxlength: 255 },
+  tenantId: { type: String, maxlength: 64 },
+  email: { type: String, maxlength: 254 },
+  linkedAt: { type: Date, required: true, default: Date.now },
+}, embedded);
 
 const userSchema = new Schema<User>({
   instituteId: { type: Schema.Types.ObjectId, required: true, immutable: true },
@@ -129,7 +153,8 @@ const userSchema = new Schema<User>({
   },
   role: { type: String, required: true, enum: [...roles] },
   active: { type: Boolean, required: true, default: true },
-  passwordHash: { type: String, required: true, select: false },
+  passwordHash: { type: String, select: false },
+  authProviders: { type: [authProviderSchema], default: () => [] },
   mustChangePassword: { type: Boolean, required: true, default: true },
   credentialVersion: { type: Number, required: true, default: 0, min: 0 },
   failedLoginCount: { type: Number, required: true, default: 0, min: 0 },
@@ -147,6 +172,12 @@ userSchema.index({ instituteId: 1, resetTokenHash: 1 }, {
   unique: true,
   partialFilterExpression: { resetTokenHash: { $type: 'string' } },
 });
+userSchema.index({
+  instituteId: 1, 'authProviders.provider': 1, 'authProviders.subject': 1, 'authProviders.tenantId': 1,
+}, {
+  unique: true,
+  partialFilterExpression: { 'authProviders.subject': { $type: 'string' } },
+});
 
 const sessionSchema = new Schema<RefreshSession>({
   instituteId: { type: Schema.Types.ObjectId, required: true, immutable: true },
@@ -155,6 +186,9 @@ const sessionSchema = new Schema<RefreshSession>({
   expiresAt: { type: Date, required: true, immutable: true },
   revokedAt: { type: Date, default: null },
   lastRefreshedAt: { type: Date, required: true, default: Date.now },
+  method: { type: String, enum: signInMethodNameSchema.options, default: 'password', immutable: true },
+  reauthenticatedAt: { type: Date },
+  reauthenticatedWith: { type: String, enum: signInMethodNameSchema.options },
 }, { collection: 'refresh_sessions', timestamps: true, strict: 'throw', autoIndex: true });
 sessionSchema.index({ instituteId: 1, userId: 1, revokedAt: 1 });
 sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
@@ -175,10 +209,7 @@ const auditSchema = new Schema<AuditLog>({
     type: String,
     required: true,
     immutable: true,
-    enum: [
-      'attendance_updated', 'login', 'login_failed', 'logout', 'mark_updated', 'password_change_failed',
-      'password_changed', 'password_reset', 'refresh_reuse',
-    ],
+    enum: [...auditEvents],
   },
   occurredAt: { type: Date, required: true, immutable: true, default: Date.now },
   userId: { type: Schema.Types.ObjectId, immutable: true },

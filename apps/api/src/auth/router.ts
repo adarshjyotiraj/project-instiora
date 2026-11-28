@@ -3,6 +3,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
+  type AuthUser,
 } from '@instiora/shared';
 import { Router, type RequestHandler } from 'express';
 import { AppError } from '../errors.js';
@@ -34,7 +35,6 @@ export function createRequireAuth(
 ): RequestHandler {
   return async (req, res, next) => {
     const { user } = await readAuthenticatedUser(deps, req);
-    await requirePasswordLogin(deps);
     if (user.mustChangePassword && !allowPasswordChangeRequired) {
       throw new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'Change your password to continue.');
     }
@@ -42,6 +42,15 @@ export function createRequireAuth(
     next();
   };
 }
+
+export const requireExpectedActor: RequestHandler = (req, res, next) => {
+  const expectedActor = req.get('X-Instiora-Actor');
+  const { id, role } = res.locals.user as AuthUser;
+  if (expectedActor !== undefined && expectedActor !== `${id}:${role}`) {
+    throw new AppError(409, 'SESSION_CHANGED', 'Your account changed. Review the current account before continuing.');
+  }
+  next();
+};
 
 export async function createAuthRouter(deps: AuthDependencies) {
   const router = Router();
@@ -76,7 +85,6 @@ export async function createAuthRouter(deps: AuthDependencies) {
   });
 
   router.post('/refresh', async (req, res) => {
-    await requirePasswordLogin(deps);
     const { user, cookies } = await rotateSession(deps, req, res);
     setSessionCookies(res, deps.secureCookies, cookies);
     res.json({ user: publicUser(user) });

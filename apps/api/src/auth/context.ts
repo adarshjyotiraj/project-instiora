@@ -24,6 +24,16 @@ export async function getInstitute({ models, instituteId }: SessionDependencies)
   return institute;
 }
 
+export async function lockIdentityPolicy(deps: SessionDependencies, session: ClientSession) {
+  const { models, instituteId } = deps;
+  const institute = await models.Institute.findOneAndUpdate(
+    { _id: instituteId, instituteId }, { $inc: { identityRevision: 1 } },
+    { session, new: true, timestamps: false },
+  ).lean();
+  if (!institute) throw new AppError(503, 'INSTITUTE_NOT_CONFIGURED', 'The institute has not been configured.');
+  return institute;
+}
+
 export async function requirePasswordLogin(deps: SessionDependencies) {
   const institute = await getInstitute(deps);
   if (!institute.settings.passwordLoginEnabled) {
@@ -50,7 +60,7 @@ export async function writeAudit(
   event: AuditEvent,
   userId?: Types.ObjectId,
   session?: ClientSession,
-  target?: { entityId: Types.ObjectId; studentId: Types.ObjectId },
+  target?: { entityId?: Types.ObjectId; studentId?: Types.ObjectId },
 ) {
   const requestId = typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined;
   const entry = { instituteId, event, userId, requestId, ...target };
