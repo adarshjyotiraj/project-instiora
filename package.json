@@ -1,0 +1,28 @@
+{
+  "name": "instiora",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.17.1",
+  "engines": { "node": ">=20.19.0 <21" },
+  "scripts": {
+    "dev": "pnpm --filter @instiora/shared build && pnpm -r --parallel --filter './apps/**' dev",
+    "build": "pnpm -r build",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "pnpm --filter @instiora/shared build && pnpm -r typecheck && tsc --noEmit -p tsconfig.tools.json",
+    "test": "pnpm --filter @instiora/shared build && vitest run",
+    "test:e2e": "pnpm --filter @instiora/shared build && playwright test",
+    "admin:create": "pnpm --filter @instiora/shared build && pnpm --filter @instiora/api admin:create",
+    "seed": "pnpm --filter @instiora/shared build && pnpm --filter @instiora/api seed"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^20.19.0",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.5.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.48.0",
+    "vitest": "^3.2.6"
+  }
+}

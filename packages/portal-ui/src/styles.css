@@ -1,0 +1,101 @@
+@import "@fontsource-variable/geist";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --background: 42 38% 98%;
+    --foreground: 170 30% 11%;
+    --card: 0 0% 100%;
+    --primary: 165 56% 23%;
+    --primary-foreground: 0 0% 100%;
+    --muted: 153 20% 94%;
+    --muted-foreground: 166 15% 33%;
+    --border: 156 13% 77%;
+    --ring: 164 52% 28%;
+    --destructive: 358 61% 38%;
+  }
+
+  body {
+    @apply m-0 bg-background font-sans text-foreground antialiased;
+  }
+}
+
+@layer components {
+  .portal-frame {
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+
+  .portal-frame[data-portal="staff"] {
+    --background: 218 30% 98%;
+    --foreground: 219 48% 14%;
+    --primary: 225 57% 36%;
+    --muted: 219 27% 94%;
+    --muted-foreground: 220 17% 36%;
+    --border: 218 22% 78%;
+    --ring: 225 55% 47%;
+  }
+
+  .portal-brand {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: #f7f8ed;
+    background:
+      radial-gradient(ellipse at 92% 115%, #2d6553 0%, transparent 60%),
+      #12372e;
+  }
+
+  [data-portal="staff"] .portal-brand {
+    color: #f2f5ff;
+    background:
+      radial-gradient(ellipse at 92% 115%, #354f92 0%, transparent 60%),
+      #19294e;
+  }
+
+  .portal-brand::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    content: "";
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 9%) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 9%) 1px, transparent 1px);
+    background-size: 3rem 3rem;
+    mask-image: linear-gradient(120deg, transparent 44%, black);
+  }
+
+  .portal-brand-inner {
+    display: grid;
+    gap: clamp(1.5rem, 5vh, 3rem);
+    padding: clamp(1.5rem, 5vw, 5.5rem);
+  }
+
+  .portal-content {
+    display: grid;
+    place-items: center;
+    padding: clamp(1.5rem, 5vw, 5.5rem);
+    padding-bottom: max(2.5rem, env(safe-area-inset-bottom));
+    background-color: hsl(var(--background));
+  }
+
+  @media (min-width: 768px) {
+    .portal-frame {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    }
+
+    .portal-brand {
+      display: grid;
+      align-items: start;
+    }
+
+    .portal-brand-inner {
+      gap: clamp(4rem, 17vh, 13rem);
+    }
+  }
+}

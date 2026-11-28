@@ -1,0 +1,188 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const staffUrl = process.env.E2E_STAFF_URL ?? "http://localhost:5174";
+const student = {
+  identifier: "demo.student",
+  password: "InstioraStudentTest!23",
+};
+const staff = {
+  identifier: "demo.admin",
+  password: "InstioraAdminTest!23",
+};
+const firstLogin = {
+  identifier: "demo.first",
+  password: "InstioraFirstTest!23",
+};
+
+async function signIn(page: Page, account: typeof student) {
+  await page.getByLabel("Username or email").fill(account.identifier);
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+test("student can sign in, renew a session across tabs, and sign out", async ({ page, context }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Student portal" })).toBeVisible();
+  await signIn(page, student);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+
+  const otherTab = await context.newPage();
+  await context.clearCookies({ name: "instiora_access" });
+  await Promise.all([page.reload(), otherTab.goto("/")]);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(otherTab.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+
+  await otherTab.reload();
+  await expect(otherTab.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("staff can sign in from the staff base path", async ({ page }) => {
+  await page.goto(new URL("/staff/", staffUrl).href);
+  await expect(page.getByRole("heading", { name: "Staff portal" })).toBeVisible();
+  await signIn(page, staff);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page).toHaveURL(new URL("/staff/", staffUrl).href);
+});
+
+test("staff access rejects a student account", async ({ page }) => {
+  await page.goto(new URL("/staff/", staffUrl).href);
+  await signIn(page, student);
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("invalid credentials show an error and allow another attempt", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page, { ...student, password: "wrong-password" });
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+});
+
+test("account with a temporary password must change it before access", async ({ page }) => {
+  const newPassword = "InstioraChangedTest!24";
+  await page.goto("/");
+  await signIn(page, firstLogin);
+  await expect(page.getByRole("heading", { name: "Change your password" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Change your password" })).toBeVisible();
+  await page.getByLabel("Current password").fill(firstLogin.password);
+  await page.getByLabel("New password").fill(newPassword);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByRole("heading", { name: "You’re signed in" })).toBeVisible();
+});
+
+test("password recovery acknowledges a correctly formatted email", async ({ page }) => {
+  await page.goto(new URL("/staff/", staffUrl).href);
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL(new URL("/staff/forgot-password", staffUrl).href);
+  await page.getByLabel("Email address").fill("example@example.test");
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByRole("status")).toContainText("If an account exists");
+});
+
+test("checking login methods keeps sign-in disabled and reflects availability", async ({ page }) => {
+  const disabled = {
+    status: 403,
+    json: { error: { code: "PASSWORD_LOGIN_DISABLED", message: "Password sign-in is disabled.", requestId: "test" } },
+  };
+  let refreshRequests = 0;
+  await page.route("**/api/auth/me", (route) => route.fulfill(disabled));
+  await page.route("**/api/auth/refresh", (route) => {
+    refreshRequests += 1;
+    return route.fulfill(disabled);
+  });
+
+  let releaseMethods!: () => void;
+  const delayMethods = new Promise<void>((resolve) => {
+    releaseMethods = resolve;
+  });
+
+  await page.route("**/api/auth/methods", async (route) => {
+    await delayMethods;
+    await route.fulfill({
+      json: { passwordLoginEnabled: false, instituteName: "Instiora" },
+    });
+  });
+  await page.goto("/");
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  const status = page.getByRole("status");
+  try {
+    await expect(status).toContainText("Checking sign-in availability");
+    await expect(submit).toBeDisabled();
+  } finally {
+    releaseMethods();
+  }
+  await expect(status).toContainText("Password sign-in is currently disabled");
+  await expect(submit).toBeDisabled();
+  expect(refreshRequests).toBe(0);
+});
+
+test("sign-in shows disabled status when session refresh is refused", async ({ page }) => {
+  await page.route("**/api/auth/me", (route) => route.fulfill({
+    status: 401,
+    json: { error: { code: "UNAUTHENTICATED", message: "Sign in to continue.", requestId: "test" } },
+  }));
+  await page.route("**/api/auth/refresh", (route) => route.fulfill({
+    status: 403,
+    json: { error: { code: "PASSWORD_LOGIN_DISABLED", message: "Password sign-in is disabled.", requestId: "test" } },
+  }));
+  await page.route("**/api/auth/methods", (route) => route.fulfill({
+    json: { passwordLoginEnabled: false, instituteName: "Instiora" },
+  }));
+
+  await page.goto("/");
+  await expect(page.getByRole("status")).toContainText("Password sign-in is currently disabled");
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
+});
+
+test("resetting a password from a fragment link clears the current session", async ({ page }) => {
+  const token = "a".repeat(43);
+  const newPassword = "InstioraResetTest!24";
+  let sessionActive = true;
+  const signedOut = {
+    status: 401,
+    json: { error: { code: "UNAUTHENTICATED", message: "Sign in to continue.", requestId: "test" } },
+  };
+  await page.route("**/api/auth/methods", (route) => route.fulfill({
+    json: { passwordLoginEnabled: true, instituteName: "Instiora" },
+  }));
+  await page.route("**/api/auth/me", (route) => route.fulfill(sessionActive ? {
+    json: { user: { id: "student", displayName: "Demo Student", role: "student", mustChangePassword: false } },
+  } : signedOut));
+  await page.route("**/api/auth/refresh", (route) => route.fulfill(signedOut));
+  await page.route("**/api/auth/reset-password", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ token, newPassword });
+    sessionActive = false;
+    return route.fulfill({ status: 204 });
+  });
+
+  await page.goto(`/reset-password#token=${token}`);
+  await page.getByRole("link", { name: "Back to sign in" }).click();
+  await expect(page.getByRole("heading", { name: "You’re signed in" })).toBeVisible();
+  await page.goBack();
+
+  await expect(page.getByLabel("New password")).toBeVisible();
+  await page.getByLabel("New password").fill(newPassword);
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(page.getByRole("status")).toContainText("Your password was updated");
+  await page.getByRole("link", { name: "Back to sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("login methods can be retried after an API error", async ({ page }) => {
+  await page.route("**/api/auth/methods", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { error: { code: "UNAVAILABLE", message: "Unavailable", requestId: "test" } },
+    }),
+    { times: 1 },
+  );
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toBeVisible();
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  await expect(submit).toBeDisabled();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(submit).toBeEnabled();
+});

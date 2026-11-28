@@ -1,0 +1,92 @@
+import mongoose from 'mongoose';
+import { Redis } from 'ioredis';
+import { RedisStore, type RedisReply } from 'rate-limit-redis';
+import { createApp } from './app.js';
+import { createAuthRouter } from './auth/router.js';
+import type { ApiConfig } from './env.js';
+import { createAuthModels } from './models/auth.js';
+import { configureErrorReporting, createLogger } from './observability.js';
+import { createPasswordResetMail } from './password-reset-mail.js';
+
+export async function connectMongo(uri: string) {
+  const connection = mongoose.createConnection(uri, { serverSelectionTimeoutMS: 10_000 });
+  try {
+    await connection.asPromise();
+    const server = await connection.db?.admin().command({ hello: 1 });
+    if (!server?.setName && server?.msg !== 'isdbgrid') {
+      throw new Error('MongoDB must support transactions. Configure a replica set or a sharded cluster.');
+    }
+    return connection;
+  } catch (error) {
+    await connection.close().catch(() => {});
+    throw error;
+  }
+}
+
+export async function createRuntime(config: ApiConfig) {
+  const logger = createLogger(config);
+  const errors = configureErrorReporting(config);
+  const connection = await connectMongo(config.MONGODB_URI);
+  const redis = new Redis(config.REDIS_URL, {
+    lazyConnect: true,
+    maxRetriesPerRequest: 1,
+    connectTimeout: 5_000,
+    commandTimeout: 2_000,
+    enableOfflineQueue: false,
+  });
+  redis.on('error', () => logger.warn('Redis connection error'));
+  connection.on('error', () => logger.warn('MongoDB connection error'));
+
+  try {
+    await redis.connect();
+    const models = createAuthModels(connection);
+    await models.initialize();
+
+    const mail = createPasswordResetMail(config, redis, logger);
+    try {
+      const auth = await createAuthRouter({
+        models,
+        instituteId: config.TENANT_INSTITUTE_ID,
+        jwtSecret: config.JWT_SECRET,
+        secureCookies: config.COOKIE_SECURE,
+        sendPasswordReset: mail.send,
+        onPasswordResetSendError: () => logger.warn('Could not queue password reset email'),
+      });
+      const app = createApp({
+        config, auth, logger,
+        checkReadiness: async () => {
+          if (connection.readyState !== 1 || redis.status !== 'ready' || !connection.db) return false;
+          const [mongo, redisResponse] = await Promise.all([
+            connection.db.command({ ping: 1 }, { timeoutMS: 1_500 }),
+            redis.ping(),
+          ]);
+          return mongo.ok === 1 && redisResponse === 'PONG';
+        },
+        createRateLimitStore: (kind) => new RedisStore({
+          prefix: 'instiora:ratelimit:' + config.TENANT_INSTITUTE_ID.toHexString() + ':' + kind + ':',
+          sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<RedisReply>,
+        }),
+        captureError: errors.capture,
+        async auditRejectedLogin(requestId) {
+          await models.AuditLog.create({ instituteId: config.TENANT_INSTITUTE_ID, event: 'login_failed', requestId });
+        },
+      });
+
+      return {
+        app, logger,
+        async close() {
+          await mail.close();
+          redis.disconnect();
+          await Promise.allSettled([connection.close(), errors.close()]);
+        },
+      };
+    } catch (error) {
+      await mail.close();
+      throw error;
+    }
+  } catch (error) {
+    redis.disconnect();
+    await Promise.allSettled([connection.close(), errors.close()]);
+    throw error;
+  }
+}
