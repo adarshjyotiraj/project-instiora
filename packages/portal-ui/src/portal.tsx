@@ -5,13 +5,20 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { academicSessionChangeEvent, authApi, errorMessage, restoreSession, type Portal } from "./auth-api";
 import { ChangePassword, ForgotPassword, portalAllowsUser, ResetPassword, SignIn } from "./auth-forms";
+import { LoadState, PageHeading } from "./academic-ui";
+import { useCampusModules } from "./campus-api";
+import { campusAdminPage, collegeContactPage } from "./campus-settings";
 import { Button, ErrorNotice, StatusNotice } from "./controls";
+import { galleryPage } from "./gallery";
 import { getIdentityOptions, identityOptionsKey } from "./identity-api";
 import { learningPage } from "./learning-pages";
+import { libraryPage } from "./library";
 import { notificationsPage } from "./notification-pages";
 import { ProfilePage } from "./profile";
+import { qrAttendancePage } from "./qr-attendance";
 import { studentPages } from "./student";
 import { helpDeskPage, inboxPage } from "./support-pages";
+import { transportPage } from "./transport-pages";
 import { BrandMark, PortalSplash, PortalWorkspace, type PortalPage, type PortalPageProps } from "./workspace";
 
 export { academicDownload, academicRequest, apiRequest, ApiError, errorMessage } from "./auth-api";
@@ -94,27 +101,50 @@ function PortalFrame({
   );
 }
 
-function AuthenticatedPortal({ portal, pages, user, instituteName, signOut, onSession }: PortalPageProps & {
+type AuthenticatedPortalProps = PortalPageProps & {
   portal: Portal;
   pages: readonly PortalPage[];
   signOut: ReactNode;
   onSession: (user: AuthUser) => void;
-}) {
+};
+
+function AuthenticatedPortal(props: AuthenticatedPortalProps) {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: { retry: false, refetchOnWindowFocus: false, gcTime: 0 },
       mutations: { gcTime: 0 },
     },
   }));
-  const availablePages: readonly PortalPage[] = [...pages, learningPage, inboxPage, notificationsPage, helpDeskPage];
-  const allowedPages = availablePages.filter(({ roles }) => !roles || roles.includes(user.role));
-
   return (
     <QueryClientProvider client={queryClient}>
-      <PortalWorkspace portal={portal} name={instituteName} user={user} pages={allowedPages} signOut={signOut}>
+      <AuthenticatedWorkspace {...props} />
+    </QueryClientProvider>
+  );
+}
+
+function AuthenticatedWorkspace({ portal, pages, user, instituteName, signOut, onSession }: AuthenticatedPortalProps) {
+  const modules = useCampusModules(user);
+  const availablePages: readonly PortalPage[] = [
+    ...pages, learningPage, transportPage, libraryPage, galleryPage, qrAttendancePage, collegeContactPage, campusAdminPage,
+    inboxPage, notificationsPage, helpDeskPage,
+  ];
+  const allowedPages = availablePages.filter(({ roles }) => !roles || roles.includes(user.role));
+  const menuPages = allowedPages.filter(({ module }) => !module || modules.data?.[module] !== false);
+
+  return (
+    <PortalWorkspace portal={portal} name={instituteName} user={user} pages={menuPages} signOut={signOut}>
         <Routes>
-          {allowedPages.map(({ path, Component }) => path ? (
-            <Route key={path} path={path} element={<Component user={user} instituteName={instituteName} />} />
+          {allowedPages.map(({ path, Component, label, module }) => path ? (
+            <Route key={path} path={path} element={module && (
+              modules.isPending || modules.isError || modules.data?.[module] === false
+            ) ? (
+              <div className="grid gap-4">
+                <PageHeading title={label} />
+                <LoadState busy={modules.isPending} error={modules.error}
+                  onRetry={() => void modules.refetch()} label="campus availability" />
+                {modules.data?.[module] === false && <StatusNotice>This module is unavailable.</StatusNotice>}
+              </div>
+            ) : <Component user={user} instituteName={instituteName} />} />
           ) : (
             <Route key={path} index element={<Component user={user} instituteName={instituteName} />} />
           ))}
@@ -130,8 +160,7 @@ function AuthenticatedPortal({ portal, pages, user, instituteName, signOut, onSe
           <Route path="change-password" element={<Navigate to="/profile" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </PortalWorkspace>
-    </QueryClientProvider>
+    </PortalWorkspace>
   );
 }
 

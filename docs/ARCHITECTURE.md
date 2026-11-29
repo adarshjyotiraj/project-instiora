@@ -68,8 +68,12 @@ The API grants a short-lived browser POST targeting an exact staging key, conten
 
 `/api/v1/support` scopes messages and replies to participants. Students see their own grievances, assigned staff see their tickets, and administrators can triage the institute's tickets. Inbox entries and thread updates are written in the same transaction. The unread badge and read state use the current user's inbox records.
 
-## Phase boundaries
+## Campus services and QR attendance
 
-Later phases add campus services and operational hardening.
+`/api/v1/campus` checks the tenant's module switches on the server. The portals hide disabled modules from navigation and show an availability notice at saved URLs. Students need an active service record for library and transport data. Admin and support staff manage transport and library records. Transport resolves the requesting student's assigned stop, route, and vehicle. Library reserves copies and records status transitions in transactions. Gallery serves published albums to students and gives administrators private upload forms. The storage layer checks the staged image signature and signs short-lived image URLs after authorizing the album. The institute directory supplies contact information and links to both portals.
 
-Vitest and Supertest cover shared rules, authentication, CLI behavior, academic validation, role and ownership boundaries, and persistence. Playwright runs both portals with the real API, a disposable MongoDB replica set, and Redis. It exercises teacher writes, student views and contact updates, account switches across tabs, and administrator attendance and setup. GitHub Actions runs lint, typecheck, Vitest, a production build, and Playwright.
+Teachers open QR sessions for their assigned classes on the institute's current date. MongoDB stores the session window and accepted scans. Both API replicas derive the same QR signing key from the shared secret. A scan checks the signed token, the current slot configuration, and the student's dated enrollment before recording attendance. The scan, attendance write, and audit record use a single MongoDB transaction. Teacher-entered attendance and QR scans use the same attendance logic and unique record index.
+
+## Verification
+
+Vitest and Supertest cover shared rules, identity, authorization, tenant isolation, concurrent writes, and campus access. Playwright runs both portals with the real API, a disposable MongoDB replica set, and Redis. Browser coverage includes the three roles with academic workflows, offline payment receipts, learning and support, transport, library, gallery, and QR scanning. GitHub Actions runs lint, typecheck, Vitest, a production build, and Playwright.

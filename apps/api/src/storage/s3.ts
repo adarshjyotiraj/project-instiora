@@ -3,6 +3,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { GalleryImageType } from '@instiora/shared';
 import { Readable } from 'node:stream';
 import { AppError } from '../errors.js';
 
@@ -16,11 +17,15 @@ export interface S3StorageConfig {
 }
 
 interface ObjectDetails { key: string; contentType: string; bytes: number }
+interface PrefixValidation { bytes: number; validate(prefix: Buffer): void }
+type DownloadDetails = { key: string; expiresIn: number } & (
+  { filename: string; imageType?: never } | { filename?: never; imageType: GalleryImageType }
+);
 
 export interface S3Storage {
   createUpload(input: ObjectDetails & { expiresIn: number }): Promise<{ url: string; fields: Record<string, string> }>;
-  promote(input: ObjectDetails & { stagingKey: string }): Promise<void>;
-  createDownload(input: { key: string; filename: string; expiresIn: number }): Promise<string>;
+  promote(input: ObjectDetails & { stagingKey: string; prefix?: PrefixValidation }): Promise<void>;
+  createDownload(input: DownloadDetails): Promise<string>;
   delete(key: string): Promise<void>;
   close(): void;
 }
@@ -36,6 +41,30 @@ function attachmentDisposition(filename: string) {
   const encoded = encodeURIComponent(filename).replace(/['()*]/g, (character) =>
     '%' + character.charCodeAt(0).toString(16).toUpperCase());
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
+async function inspectPrefix(body: Readable, { bytes, validate }: PrefixValidation) {
+  const iterator = body[Symbol.asyncIterator]();
+  const chunks: Buffer[] = [];
+  let read = 0;
+  while (read < bytes) {
+    const next = await iterator.next();
+    if (next.done) break;
+    const chunk = Buffer.from(next.value);
+    chunks.push(chunk);
+    read += chunk.length;
+  }
+  validate(Buffer.concat(chunks, Math.min(bytes, read)));
+  // Write the same response stream that was inspected, even if the staging POST is replayed.
+  async function* content() {
+    yield* chunks;
+    let next = await iterator.next();
+    while (!next.done) {
+      yield next.value;
+      next = await iterator.next();
+    }
+  }
+  return Readable.from(content(), { objectMode: false });
 }
 
 export function createS3Storage({ bucket, endpoint, publicEndpoint, ...options }: S3StorageConfig): S3Storage {
@@ -69,7 +98,7 @@ export function createS3Storage({ bucket, endpoint, publicEndpoint, ...options }
       });
     },
 
-    async promote({ stagingKey, key, contentType, bytes }) {
+    async promote({ stagingKey, key, contentType, bytes, prefix }) {
       const abortSignal = AbortSignal.timeout(60_000);
       if (await alreadyPromoted(key, contentType, bytes, abortSignal)) return;
       const source = await client.send(new GetObjectCommand({ Bucket: bucket, Key: stagingKey }), { abortSignal })
@@ -81,27 +110,30 @@ export function createS3Storage({ bucket, endpoint, publicEndpoint, ...options }
         });
       const body = source.Body;
       if (!(body instanceof Readable)) throw new Error('Object storage did not return a readable stream');
+      let verified: Readable = body;
       try {
         if (source.ContentLength !== bytes || source.ContentType !== contentType) {
           throw new AppError(422, 'UPLOAD_MISMATCH', 'The uploaded file does not match its declared size or type.');
         }
+        if (prefix) verified = await inspectPrefix(body, prefix);
         // Make concurrent completions and presigned POST replay safe at the final key.
         await client.send(new PutObjectCommand({
-          Bucket: bucket, Key: key, Body: body, ContentLength: bytes, ContentType: contentType, IfNoneMatch: '*',
+          Bucket: bucket, Key: key, Body: verified, ContentLength: bytes, ContentType: contentType, IfNoneMatch: '*',
         }), { abortSignal });
       } catch (error) {
         const status = statusOf(error);
         if ((status === 412 || status === 409) && await alreadyPromoted(key, contentType, bytes, abortSignal)) return;
         throw error;
       } finally {
+        if (verified !== body) verified.destroy();
         body.destroy();
       }
     },
 
-    createDownload({ key, filename, expiresIn }) {
+    createDownload({ key, filename, imageType, expiresIn }) {
       return getSignedUrl(signer, new GetObjectCommand({
-        Bucket: bucket, Key: key, ResponseContentDisposition: attachmentDisposition(filename),
-        ResponseContentType: 'application/octet-stream', ResponseCacheControl: 'private, no-store',
+        Bucket: bucket, Key: key, ResponseContentDisposition: filename === undefined ? 'inline' : attachmentDisposition(filename),
+        ResponseContentType: imageType ?? 'application/octet-stream', ResponseCacheControl: 'private, no-store',
       }), { expiresIn });
     },
 

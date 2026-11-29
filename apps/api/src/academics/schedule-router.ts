@@ -17,9 +17,17 @@ import type { Term, TimetableSlot } from './models.js';
 type SlotInput = z.infer<typeof slotSchema>;
 
 export async function managedSlot(
-  { academics, instituteId }: AcademicDependencies, user: AuthUser, id: Types.ObjectId, session?: ClientSession,
+  deps: AcademicDependencies, user: AuthUser, id: Types.ObjectId, session?: ClientSession,
 ) {
-  const filter = { instituteId, _id: id, ...(user.role === 'teacher' ? { teacherId: user.id } : {}) };
+  return findSlot(deps, id, { session, teacherId: user.role === 'teacher' ? user.id : undefined });
+}
+
+export async function findSlot(
+  { academics, instituteId }: AcademicDependencies,
+  id: Types.ObjectId,
+  { session, teacherId }: { session?: ClientSession; teacherId?: string } = {},
+) {
+  const filter = { instituteId, _id: id, ...(teacherId && { teacherId }) };
   // Touch the slot before a transactional write so edits cannot race a change of teacher or scope.
   const query = session
     ? academics.TimetableSlot.findOneAndUpdate(filter, { $inc: { revision: 1 } }, { session, new: true, timestamps: false })

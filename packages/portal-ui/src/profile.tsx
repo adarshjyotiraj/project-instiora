@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { formatDate, LoadState, PageHeading, useAcademicQuery } from "./academic-ui";
 import { academicRequest, errorMessage, type Portal } from "./auth-api";
+import { ProfileCollegeSupport } from "./campus-settings";
 import { Button, ErrorNotice, InputField, StatusNotice } from "./controls";
 import { NotificationPreferences } from "./notification-settings";
 import { ProfileMethods } from "./profile-methods";
@@ -111,6 +112,7 @@ export function ProfilePage({ portal, user, onSession }: { portal: Portal; user:
         {profile.data?.role === "student" && <ContactForm user={user} profile={profile.data} />}
         <ProfileMethods portal={portal} user={user} onSession={onSession} />
         <NotificationPreferences user={user} />
+        {portal === "student" && <ProfileCollegeSupport user={user} />}
       </div>
     </div>
   );

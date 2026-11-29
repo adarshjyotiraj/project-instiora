@@ -1,6 +1,8 @@
 import {
   identityPolicySchema,
+  instituteDirectorySchema,
   type IdentityPolicy,
+  type InstituteDirectory,
   normalizedEmailSchema,
   oidcProviderNames,
   roles,
@@ -16,6 +18,7 @@ export interface Institute {
   instituteId: Types.ObjectId;
   name: string;
   paymentInstructions?: string;
+  directory?: InstituteDirectory;
   settings: IdentityPolicy;
   identityRevision: number;
   bootstrapAdminId?: Types.ObjectId;
@@ -81,6 +84,9 @@ const auditEvents = [
   'learning_assignment_created', 'learning_assignment_updated', 'learning_submission_saved', 'learning_submission_graded',
   'learning_material_created', 'learning_material_updated', 'learning_lesson_plan_created', 'learning_lesson_plan_updated',
   'learning_content_created', 'learning_content_updated',
+  'campus_module_updated', 'campus_service_updated', 'institute_directory_updated',
+  'library_book_created', 'library_book_updated', 'library_reservation_created', 'library_reservation_updated',
+  'gallery_album_created', 'gallery_album_updated', 'gallery_photo_added', 'gallery_photo_removed',
 ] as const;
 export type AuditEvent = (typeof auditEvents)[number];
 
@@ -125,6 +131,10 @@ const instituteSchema = new Schema<Institute>({
   },
   name: { type: String, required: true, trim: true, maxlength: 160 },
   paymentInstructions: { type: String, maxlength: 4000, default: '' },
+  directory: {
+    type: Schema.Types.Mixed,
+    validate: (value: unknown) => instituteDirectorySchema.safeParse(value).success,
+  },
   settings: {
     type: instituteSettings,
     required: true,

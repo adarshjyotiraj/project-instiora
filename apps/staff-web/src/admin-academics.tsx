@@ -8,7 +8,7 @@ import type {
 } from "@instiora/shared";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageHeader } from "./staff-layout";
@@ -51,6 +51,8 @@ export default function AdminAcademics(props: PortalPageProps) {
   );
 }
 
+type ResourcePanel<T> = { action: "edit"; record: T | null } | { action: "status"; record: T };
+
 function ResourceScreen<T extends { id: string }>({ user, path, title, singular, columns, editable, form, rowAction }: {
   user: PortalPageProps["user"];
   path: string;
@@ -65,8 +67,28 @@ function ResourceScreen<T extends { id: string }>({ user, path, title, singular,
   };
 }) {
   const [page, setPage] = useState(1);
-  const [panel, setPanel] = useState<{ action: "edit"; record: T | null } | { action: "status"; record: T }>();
+  const [panel, setPanel] = useState<ResourcePanel<T>>();
+  const id = useId();
+  const addButtonId = `${id}-add`;
+  const panelHeadingId = `${id}-editor-title`;
+  const openerId = useRef<string>(null);
+  const panelHeading = useRef<HTMLHeadingElement>(null);
   const resources = useAcademicQuery<AcademicPage<T>>(user, path, { page, limit: pageLimit });
+
+  useLayoutEffect(() => {
+    if (panel) {
+      panelHeading.current?.focus();
+    } else if (openerId.current) {
+      (document.getElementById(openerId.current) ?? document.getElementById(addButtonId))?.focus();
+      openerId.current = null;
+    }
+  }, [addButtonId, panel]);
+
+  function openPanel(next: ResourcePanel<T>, trigger: HTMLButtonElement) {
+    openerId.current = trigger.id;
+    setPanel(next);
+  }
+
   const actionColumns: ColumnDef<T>[] = editable || rowAction ? [...columns, {
     id: "actions",
     header: "Actions",
@@ -74,8 +96,10 @@ function ResourceScreen<T extends { id: string }>({ user, path, title, singular,
       const label = rowAction?.label(record);
       return (
         <div className="flex flex-wrap gap-2">
-          {editable && <Button variant="outline" onClick={() => setPanel({ action: "edit", record })}>Edit {singular}</Button>}
-          {label && <Button variant="outline" onClick={() => setPanel({ action: "status", record })}>{label}</Button>}
+          {editable && <Button id={`${id}-edit-${record.id}`} variant="outline"
+            onClick={(event) => openPanel({ action: "edit", record }, event.currentTarget)}>Edit {singular}</Button>}
+          {label && <Button id={`${id}-status-${record.id}`} variant="outline"
+            onClick={(event) => openPanel({ action: "status", record }, event.currentTarget)}>{label}</Button>}
         </div>
       );
     },
@@ -85,15 +109,18 @@ function ResourceScreen<T extends { id: string }>({ user, path, title, singular,
     <section className="grid min-w-0 gap-4" aria-label={title}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-        <Button className="gap-2" onClick={() => setPanel({ action: "edit", record: null })} disabled={panel?.record === null}><Plus size={16} aria-hidden="true" />Add {singular}</Button>
+        <Button id={addButtonId} className="gap-2" disabled={panel?.record === null}
+          onClick={(event) => openPanel({ action: "edit", record: null }, event.currentTarget)}>
+          <Plus size={16} aria-hidden="true" />Add {singular}
+        </Button>
       </div>
       {panel && (
-        <div className={`${panelClass} grid gap-4`} key={`${panel.action}:${panel.record?.id ?? "new"}`}>
-          <h3 className="text-lg font-semibold">
+        <section aria-labelledby={panelHeadingId} className={`${panelClass} grid gap-4`} key={`${panel.action}:${panel.record?.id ?? "new"}`}>
+          <h3 id={panelHeadingId} ref={panelHeading} tabIndex={-1} className="text-lg font-semibold">
             {panel.action === "edit" ? `${panel.record ? "Edit" : "Add"} ${singular}` : rowAction?.label(panel.record)}
           </h3>
           {panel.action === "edit" ? form(panel.record, cancel) : rowAction?.form(panel.record, cancel)}
-        </div>
+        </section>
       )}
       <QueryContent query={resources} loading={`Loading ${title.toLowerCase()}…`} error={`${title} could not be loaded.`}>
         {(data) => <TablePage data={data} columns={actionColumns} label={title} empty={`No ${title.toLowerCase()} have been added.`} onPage={setPage} />}

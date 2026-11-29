@@ -1,4 +1,4 @@
-import type { AuthUser, Role } from "@instiora/shared";
+import type { AuthUser, CampusModule, Role } from "@instiora/shared";
 import { BookOpen, Calculator, CircleCheck, Code2, FlaskConical, Landmark, Settings } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, type ComponentType, type ReactNode } from "react";
@@ -17,6 +17,7 @@ export interface PortalPage {
   Component: ComponentType<PortalPageProps>;
   roles?: readonly Role[];
   Shortcut?: ComponentType<PortalPageProps>;
+  module?: CampusModule;
 }
 
 export function portalTitle(portal: Portal) {

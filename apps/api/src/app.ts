@@ -20,6 +20,7 @@ interface AppDependencies {
   notifications?: Router;
   learning?: Router;
   support?: Router;
+  campus?: Router;
   logger: Logger;
   checkReadiness: () => Promise<boolean>;
   createRateLimitStore: (kind: string) => Store;
@@ -143,6 +144,7 @@ export function createApp(deps: AppDependencies) {
     ['notifications', deps.notifications],
     ['learning', deps.learning],
     ['support', deps.support],
+    ['campus', deps.campus],
   ] as const) {
     if (router) app.use(`/api/v1/${path}`, express.json({ limit: '32kb', strict: true }), rejectInvalidKeys, router);
   }

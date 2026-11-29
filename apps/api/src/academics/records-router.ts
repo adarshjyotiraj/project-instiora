@@ -3,17 +3,12 @@ import {
   type AcademicMark, type AcademicPage, type AcademicRosterStudent,
 } from '@instiora/shared';
 import { Router } from 'express';
-import { Types, type ClientSession } from 'mongoose';
+import type { Types } from 'mongoose';
 import { writeAudit } from '../auth/context.js';
-import { AppError } from '../errors.js';
-import { enqueueLowAttendanceNotifications } from '../notifications/attendance.js';
 import { activeOn, byId, findTerm, lockTerm, pageOffset, parse, recordId, requireRole, type AcademicDependencies } from './access.js';
+import { requireRosterStudents, slotScope, writeSlotAttendance } from './attendance-writes.js';
 import type { Mark, TimetableSlot } from './models.js';
 import { managedSlot, requireActiveSlotDate, requireSlotDate } from './schedule-router.js';
-
-function scope({ termId, batchId, subjectId }: TimetableSlot) {
-  return { termId, batchId, subjectId };
-}
 
 export async function markResponses(
   { academics, models, instituteId }: AcademicDependencies, marks: Mark[],
@@ -44,18 +39,6 @@ export function createAcademicRecordsRouter(deps: AcademicDependencies) {
   const router = Router();
   const { academics, models, instituteId } = deps;
 
-  async function requireRosterStudents(slot: TimetableSlot, ids: Types.ObjectId[], date: string, session: ClientSession) {
-    const enrollments = await academics.Enrollment.countDocuments({
-      instituteId, ...scope(slot), studentId: { $in: ids }, ...activeOn(date),
-    }).session(session);
-    const students = await models.User.countDocuments({
-      instituteId, role: 'student', active: true, _id: { $in: ids },
-    }).session(session);
-    if (enrollments !== ids.length || students !== ids.length) {
-      throw new AppError(404, 'NOT_FOUND', 'One or more students are not enrolled in this class.');
-    }
-  }
-
   async function roster(
     slot: TimetableSlot, query: { page: number; limit: number }, date?: string, includeAttendance = false,
   ) {
@@ -63,7 +46,7 @@ export function createAcademicRecordsRouter(deps: AcademicDependencies) {
       rows: { studentId: Types.ObjectId; account: { displayName: string } }[];
       count: { total: number }[];
     }>([
-      { $match: { instituteId, ...scope(slot), ...(date ? activeOn(date) : {}) } },
+      { $match: { instituteId, ...slotScope(slot), ...(date ? activeOn(date) : {}) } },
       { $group: { _id: '$studentId', studentId: { $first: '$studentId' } } },
       { $lookup: {
         from: models.User.collection.name,
@@ -131,30 +114,8 @@ export function createAcademicRecordsRouter(deps: AcademicDependencies) {
     await academics.connection.transaction(async (session) => {
       const slot = await managedSlot(deps, user, id, session);
       requireSlotDate(slot, await lockTerm(deps, slot.termId, session), date);
-      await requireRosterStudents(slot, studentIds, date, session);
-      const filter = { instituteId, slotId: id, date };
-      const existing = await academics.AttendanceRecord.find({
-        ...filter, studentId: { $in: studentIds },
-      }).session(session).lean();
-      const byStudent = new Map(existing.map((record) => [record.studentId.toString(), record]));
-      const changes = records.flatMap(({ studentId, status }) => {
-        const previous = byStudent.get(studentId);
-        if (previous?.status === status) return [];
-        return [{ previous, status, studentId: recordId(studentId), entityId: previous?._id ?? new Types.ObjectId() }];
-      });
-      if (!changes.length) return;
-      await academics.AttendanceRecord.bulkWrite(changes.map(({ entityId, studentId, status, previous }) => previous ? {
-        updateOne: { filter: { _id: entityId, instituteId }, update: { $set: { status } } },
-      } : {
-        insertOne: { document: { ...filter, ...scope(slot), _id: entityId, studentId, status, isExtra: !!slot.extraDate } },
-      }), { session });
-      for (const { entityId, studentId } of changes) {
-        await writeAudit(deps, res, 'attendance_updated', actorId, session, { entityId, studentId });
-      }
-      await enqueueLowAttendanceNotifications(deps, {
-        termId: slot.termId, subjectId: slot.subjectId, isExtra: !!slot.extraDate,
-        changes: changes.map(({ studentId, previous, status }) => ({ studentId, previousStatus: previous?.status, status })),
-      }, session);
+      await requireRosterStudents(deps, slot, studentIds, date, session);
+      await writeSlotAttendance(deps, res, actorId, slot, date, records, session);
     });
     res.sendStatus(204);
   });
@@ -181,11 +142,11 @@ export function createAcademicRecordsRouter(deps: AcademicDependencies) {
     const row = await academics.connection.transaction(async (session) => {
       const slot = await managedSlot(deps, user, id, session);
       requireActiveSlotDate(slot, await lockTerm(deps, slot.termId, session), assessedOn);
-      await requireRosterStudents(slot, [studentId], assessedOn, session);
+      await requireRosterStudents(deps, slot, [studentId], assessedOn, session);
       const filter = { instituteId, slotId: id, studentId, title, assessedOn };
       const existing = await academics.Mark.findOne(filter).session(session);
       if (existing?.score === score && existing.maxScore === maxScore) return existing;
-      const mark = existing ?? new academics.Mark({ ...filter, ...scope(slot) });
+      const mark = existing ?? new academics.Mark({ ...filter, ...slotScope(slot) });
       mark.set({ score, maxScore });
       await mark.save({ session });
       await writeAudit(deps, res, 'mark_updated', recordId(user.id), session, { entityId: mark._id, studentId });

@@ -6,3 +6,7 @@ export * from './fees.js';
 export * from './support.js';
 export * from './learning.js';
 export * from './learning-uploads.js';
+export * from './campus.js';
+export * from './campus-transport.js';
+export * from './library.js';
+export * from './qr-attendance.js';

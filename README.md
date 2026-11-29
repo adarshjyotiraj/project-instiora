@@ -125,6 +125,13 @@ Teachers can open **Classes** or today's schedule to record attendance, add an e
 - The mail shortcut opens **Inbox**, where users can read and reply to messages or start a conversation with an eligible recipient. The help-desk shortcut opens **Grievances**. Students can open and reply to their own tickets. Administrators can assign and resolve tickets, and assigned staff can reply.
 - Compose provisions a private local object storage bucket. For native development or deployment, set `S3_BUCKET` and `S3_REGION` and give the API credentials for that bucket. The standard AWS credential chain is used when both explicit key variables are absent. Set `S3_ENDPOINT` for compatible storage, `S3_PUBLIC_ENDPOINT` when browsers use a different origin, and `S3_FORCE_PATH_STYLE=true` if required by the provider. Allow browser `POST` requests from both portal origins in the bucket CORS policy. Text-only learning works without a storage configuration.
 
+## Campus services
+
+- Administrators use **Campus settings** to turn Transport, Library, Gallery, and QR attendance on or off. In **Student services**, activate Transport or Library for individual students. A student with an inactive service sees a status notice in that area.
+- Admin and staff accounts can set up vehicles, routes and stops in **Transport**, then assign students to pickup stops. In **Library**, staff manage book copies and reservation pickup, cancellation, and return. Students with active service can view their pickup details or search for and reserve available books.
+- Administrators manage albums and upload photos with descriptions in **Gallery**. Students can view published albums. Gallery uploads use the same private object storage configuration as learning attachments. Set the contact, help-desk and social information shown in **College contact** through **Campus settings**.
+- Teachers open **QR attendance** and start a session for one of today's classes. Students open the scanner in their own portal and grant camera access. The camera requires HTTPS or localhost. Teachers can correct the resulting attendance in the normal class register.
+
 ## Checks
 
 Install workspace dependencies with `pnpm install --frozen-lockfile` before running these commands from the repository root. Playwright starts its own API and portal servers on ports `4000`, `5173`, and `5174` and uses a temporary MongoDB replica set. Keep those ports free and have Redis running at `127.0.0.1:6379` or set `REDIS_URL` in the shell.
@@ -138,4 +145,4 @@ pnpm exec playwright install --with-deps chromium
 pnpm test:e2e
 ```
 
-To include the browser attachment check, configure a private S3 test bucket with both Playwright portal origins in its CORS policy and export the `S3_*` settings before running Playwright.
+To include the attachment and gallery browser checks, configure a private S3 test bucket with both Playwright portal origins in its CORS policy and export the `S3_*` settings before running Playwright. For the storage integration suite, set `TEST_S3_ENDPOINT` to the disposable MinIO endpoint using the local Compose storage credentials.

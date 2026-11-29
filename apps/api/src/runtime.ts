@@ -6,6 +6,12 @@ import { createApp } from './app.js';
 import { createAcademicModels } from './academics/models.js';
 import { createAcademicRouter } from './academics/router.js';
 import { createAuthRouter } from './auth/router.js';
+import { createTransportModels } from './campus-transport/models.js';
+import { createGalleryUploadCleanup } from './campus/gallery/objects.js';
+import { createLibraryModels } from './campus/library/models.js';
+import { createCampusModels } from './campus/models.js';
+import { createQrAttendanceModels } from './campus/qr/models.js';
+import { createCampusRouter } from './campus/router.js';
 import { createCommunicationModels } from './communication/models.js';
 import { createCommunicationRouter } from './communication/router.js';
 import type { ApiConfig } from './env.js';
@@ -72,6 +78,10 @@ export async function createRuntime(config: ApiConfig, testOptions?: { passwordL
     const notifications = createNotificationModels(connection);
     const learning = createLearningModels(connection);
     const support = createSupportModels(connection);
+    const campus = createCampusModels(connection);
+    const transport = createTransportModels(connection);
+    const library = createLibraryModels(connection);
+    const qr = createQrAttendanceModels(connection);
     const Upload = getLearningUploadModel(connection);
     const invites = getIdentityInviteModel(connection);
     const states = createOidcStateModel(connection);
@@ -79,6 +89,7 @@ export async function createRuntime(config: ApiConfig, testOptions?: { passwordL
       models.initialize(), academics.initialize(), fees.initialize(),
       communication.initialize(), notifications.initialize(), invites.init(), states.init(),
       learning.initialize(), support.initialize(), Upload.init(),
+      campus.initialize(), transport.initialize(), library.initialize(), qr.initialize(),
     ]);
     const session = { models, instituteId: config.TENANT_INSTITUTE_ID, jwtSecret: config.JWT_SECRET };
     const academic = { ...session, academics, notifications, timeZone: config.INSTITUTE_TIME_ZONE };
@@ -124,6 +135,7 @@ export async function createRuntime(config: ApiConfig, testOptions?: { passwordL
         notifications: createNotificationRouter({ ...session, notifications, vapidPublicKey: config.VAPID_PUBLIC_KEY }),
         learning: learningApi,
         support: createSupportRouter({ ...academic, support }),
+        campus: createCampusRouter({ ...academic, campus, transport, library, qr, storage }),
         checkReadiness: async () => {
           if (connection.readyState !== 1 || redis.status !== 'ready' || !connection.db) return false;
           const [mongo, redisResponse] = await Promise.all([
@@ -146,11 +158,12 @@ export async function createRuntime(config: ApiConfig, testOptions?: { passwordL
         feeReminderSource: (query) => listDueFeeInstallments(feesDeps, query),
       });
       const uploadCleanup = storage && createLearningUploadCleanup({ attachments, logger });
+      const galleryCleanup = storage && createGalleryUploadCleanup({ instituteId: session.instituteId, campus, storage, logger });
 
       return {
         app, logger,
         async close() {
-          await Promise.allSettled([mail.close(), notificationWorker.close(), uploadCleanup?.close()]);
+          await Promise.allSettled([mail.close(), notificationWorker.close(), uploadCleanup?.close(), galleryCleanup?.close()]);
           storage?.close();
           redis.disconnect();
           await Promise.allSettled([connection.close(), errors.close()]);

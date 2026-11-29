@@ -44,3 +44,10 @@
 - A student can revise one submission per assignment until it is graded. Work submitted after the due date is marked late and remains available for grading. The student sees feedback once the grade is saved.
 - Each learning record supports up to ten 25 MiB attachments. Storage is optional for text-only use. Upload grants expire after ten minutes. Unattached uploads expire after 24 hours. Downloads expire after one minute and are served as attachments.
 - A student can message an assigned teacher or institute support staff. Staff access to student recipients follows their role and class assignment. Grievances begin in the administrator queue, and assigned staff can read and reply to the ticket.
+
+## Phase 4
+
+- Transport, library, gallery, and QR attendance start enabled for each institute. Transport and library additionally require an active per-student record. A missing service record means inactive. Disabling access preserves existing settings and data for when the module or service is reactivated.
+- Each student can have one assigned pickup stop. The vehicle, route and stop must all be active to show pickup details. A book copy is held while a reservation is reserved or collected. A cancellation or return releases the copy. Students can cancel their own uncollected reservations.
+- Only administrators publish gallery albums. Uploaded photos use JPEG, PNG or WebP and require alternative text. The college directory is available after sign-in. Website, logo, and social URLs use HTTPS.
+- A teacher can accept QR scans for today's scheduled class in a ten-minute window. The displayed token changes every 25 seconds. Closing and reopening a window invalidates earlier codes and preserves the one-scan limit for that class and date. Students use the browser camera. The teacher can adjust attendance in the class register.
