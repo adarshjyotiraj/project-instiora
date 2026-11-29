@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Instiora
 
 Instiora is a college ERP with separate student and staff portals. It supports academic records, administrator-managed sign-in, offline fees, campus publications, learning, and student support. See the [architecture](docs/ARCHITECTURE.md) and [assumptions](docs/ASSUMPTIONS.md).
@@ -154,3 +155,291 @@ pnpm test:e2e
 ```
 
 To include the attachment and gallery browser checks, configure a private S3 test bucket with both Playwright portal origins in its CORS policy and export the `S3_*` settings before running Playwright. For the storage integration suite, set `TEST_S3_ENDPOINT` to the disposable MinIO endpoint using the local Compose storage credentials.
+=======
+<<<<<<< HEAD
+# Instiora — College ERP web prototype
+
+Instiora is a local College ERP prototype with fictional demo data. Students use a responsive React web app. Teachers and administrators use Streamlit. Both panels use the same MongoDB database through `MONGO_URI`.
+
+## Folder structure
+
+```text
+Instiora/
+├── README.md
+└── college-erp/
+    ├── package.json             # Convenience scripts for Node apps
+    ├── shared/marks.mjs          # Percentage calculation for API and student UI
+    ├── server/                  # Express, Mongoose, JWT, bcryptjs, cors, dotenv
+    │   ├── app.js
+    │   ├── server.js
+    │   ├── models.js
+    │   ├── seed.js
+    │   ├── attendance.js
+    │   ├── attendance.test.js
+    │   ├── verify-api.js
+    │   ├── verify-curl.js
+    │   └── .env.example
+    ├── client/                  # React, Vite, React Router; students only
+    │   ├── src/
+    │   ├── test/client.test.js
+    │   ├── eslint.config.js
+    │   └── .env.example
+    └── staff/                   # Streamlit, PyMongo, pandas, Plotly, bcrypt
+        ├── app.py
+        ├── data.py
+        ├── requirements.txt
+        ├── test_data.py
+        ├── verify.py
+        ├── verify_ui.py
+        ├── verify_propagation.py
+        ├── .streamlit/config.toml
+        └── .env.example
+```
+
+Local `.env`, `node_modules`, `.venv`, `.runtime`, and build output are ignored by Git.
+
+| Service | Default address |
+|---|---|
+| Student app | [http://127.0.0.1:5173](http://127.0.0.1:5173) |
+| API health check | [http://localhost:5000/api/health](http://localhost:5000/api/health) |
+| Teacher / Admin app | [http://localhost:8501](http://localhost:8501) |
+| Local MongoDB | `mongodb://127.0.0.1:27017/instiora_erp` |
+
+## Setup
+
+Use Node.js **24 LTS**. The locked lint dependencies support `^20.19.0 || ^22.13.0 || >=24`. You also need Python 3.10+ with pip and a running local MongoDB server or MongoDB Atlas. Automated API verification requires `curl.exe` on Windows or `curl` on macOS/Linux.
+
+Commands below use **PowerShell**. Start each terminal in the repository root (`Instiora`). On macOS/Linux, use `cp` instead of `Copy-Item`, a text editor instead of `notepad`, and `.venv/bin/python` instead of `.venv\Scripts\python.exe`.
+
+### MongoDB Atlas (optional)
+
+1. Create an Atlas cluster and database user; allow your current IP in Network Access.
+2. Copy the application connection URI, substitute the username/password, and include `/instiora_erp` before the query string. URL-encode special characters in the password.
+3. Use that exact `MONGO_URI` for both server and staff. Local MongoDB can use the default URI above.
+
+### Terminal 1 — server and demo data
+
+Ensure MongoDB is running first:
+
+```powershell
+cd college-erp/server
+npm ci
+Copy-Item .env.example .env
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+notepad .env
+```
+
+Paste the generated value into `JWT_SECRET` and set your MongoDB URI. The example environment contains:
+
+```dotenv
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/instiora_erp
+JWT_SECRET=replace-with-a-long-random-demo-secret
+CLIENT_URL=http://localhost:5173
+```
+
+The API deliberately rejects the example secret. Then run:
+
+```powershell
+npm run seed
+npm run dev
+```
+
+The seed prints inserted counts. The API runs on port **5000**. `npm run dev` watches for changes; `npm start` runs without watching.
+
+**Reseeding replaces the eleven Instiora application collections**, including staff edits and changed passwords, while leaving unrelated collections alone. Use a demo database. Repeated runs produce the same counts for the same date with no duplicates. IDs change, so sign out and sign in again after reseeding.
+
+### Terminal 2 — student app
+
+```powershell
+cd college-erp/client
+npm ci
+Copy-Item .env.example .env
+npm run dev
+```
+
+Default `client/.env`:
+
+```dotenv
+VITE_API_URL=
+```
+
+Open the URL that Vite prints, normally [http://127.0.0.1:5173](http://127.0.0.1:5173). The empty setting sends `/api` requests through Vite's proxy to port 5000 in both development and `npm run preview`. Restart Vite after environment changes and rebuild to apply them to a built client.
+
+For a separately hosted API, set `VITE_API_URL` to its origin or its base URL ending in `/api`, and set server `CLIENT_URL` to the exact browser origin, including its port. A deployment that leaves `VITE_API_URL` empty must make `/api` available at the same origin as the student app.
+
+### Terminal 3 — teacher and admin app
+
+```powershell
+cd college-erp
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r staff\requirements.txt
+Copy-Item staff\.env.example staff\.env
+notepad staff\.env
+```
+
+Set `MONGO_URI` in `staff/.env` to the **same database URI** as `server/.env`. For local MongoDB, use the example value.
+
+```dotenv
+MONGO_URI=mongodb://127.0.0.1:27017/instiora_erp
+```
+
+Start Streamlit from the `college-erp` terminal, then choose Teacher or Admin and sign in. [Staff app](http://localhost:8501)
+
+```powershell
+cd staff
+..\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1
+```
+
+Staff environment precedence: existing process variables → `staff/.env` → `college-erp/.env` → `server/.env` → local MongoDB default. You can omit `staff/.env` to inherit the server URI. Restart Streamlit after environment changes. Staff connects directly to MongoDB and does not need `JWT_SECRET`; Express is needed for the student app.
+
+## Demo credentials
+
+| Role | Login ID | Password | Panel |
+|---|---|---|---|
+| Student | `S001` | `demo123` | React, port 5173 |
+| Teacher | `T001` | `demo123` | Streamlit, select Teacher |
+| Admin | `admin` | `admin123` | Streamlit, select Admin |
+
+Students `S001`–`S030` and teachers `T001`–`T005` initially share `demo123`. Staff IDs are case-sensitive. Passwords use compatible bcrypt hashes, verified by bcryptjs in Node and bcrypt in Python.
+
+## Feature status
+
+“Working” means implemented and exercised locally. See the testing and deployment scope in the [QA report](QA_REPORT.md).
+
+| Feature | Panel | Status |
+|---|---|---|
+| JWT login, protected routes and sign-out | Student | Working |
+| Dashboard greeting, attendance bars, today's schedule/status and latest 3 notices | Student | Working |
+| Attendance totals, subjects sorted lowest first, below-75% count and warnings | Student | Working |
+| Exam-wise marks with obtained / maximum / percentage | Student | Working |
+| Mon–Sat timetable with today highlighted | Student | Working |
+| Expandable syllabus with topics and optional resource link | Student | Working |
+| Month-grouped calendar with type filters and highlighted holidays | Student | Working |
+| Circular / News / Event tabs, search and expandable cards | Student | Working |
+| Complete personal/family/contact profile and change password | Student | Working |
+| College contact details and website | Student | Working |
+| Desktop sidebar, mobile hamburger, loading/error/retry/empty states | Student | Working |
+| Teacher/admin bcrypt login, session-based menus and sign-out | Staff | Working |
+| Metrics, batch filter, Plotly batch/subject charts and at-risk table/empty state | Admin | Working |
+| Searchable student table | Admin | Working |
+| Timetable view/add/delete | Admin | Working |
+| Calendar holiday/event/exam add/delete | Admin | Working |
+| Circular/news/event add/delete | Admin | Working |
+| Institute contact and address editing | Admin | Working |
+| Assigned-class attendance entry/update on repeat save | Teacher | Working |
+| Assigned-class exam marks entry, validation and update on repeat save, including custom exam names | Teacher | Working |
+| Syllabus add/edit for assigned subjects | Teacher | Working |
+
+## API and business rules
+
+Public endpoints: `GET /api/health` and `POST /api/auth/login`. Login accepts `{ "admissionNo": "S001", "password": "demo123" }`.
+
+All routes below require `Authorization: Bearer <token>`:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/auth/me` | Signed-in student's profile |
+| GET | `/api/dashboard` | Attendance, today's classes, latest notices |
+| GET | `/api/attendance` | Own summary and attendance history |
+| GET | `/api/marks` | Own exam results |
+| GET | `/api/timetable` | Own batch/section timetable |
+| GET | `/api/syllabus` | Shared subject syllabuses |
+| GET | `/api/calendar` | Academic calendar |
+| GET | `/api/circulars` | Circulars, news and events |
+| GET | `/api/institute` | College contact details |
+| POST | `/api/auth/change-password` | Change own password with `currentPassword`, `newPassword` |
+
+Student identity comes **only from the verified JWT subject**. Request parameters and bodies cannot select another student. Missing, invalid, forged or expired tokens return 401. A signed token with another role is rejected. Student JWTs last eight hours.
+
+Attendance is `Present / (Present + Absent) × 100`; `NotMarked` and `NoLecture` are excluded. Overall and chart percentages use combined counts. Subjects below 75% show warnings. Students with recorded classes and an overall ratio below 75% are at risk. Marks percentage is `obtained / max × 100`.
+
+## Seed data and verification
+
+The seed includes fictional Indian names, parents, guardians, addresses, two batches, two sections, years 1–3, three exams per subject, a Mon–Sat timetable and the previous 40 calendar days of attendance (excluding Sundays). It prints a summary at completion.
+
+Verified twice on **26 November 2026** with identical counts:
+
+| Collection / summary | Count |
+|---|---:|
+| Students | 30 |
+| Teachers | 5 |
+| Admins | 1 |
+| Subjects | 6 |
+| Attendance records | 4,080 |
+| Marks | 540 |
+| Timetable slots | 96 |
+| Calendar entries | 12 |
+| Syllabuses | 6 |
+| Circular/news/event items | 8 |
+| Institute | 1 |
+| Students below 75% overall | 6 |
+
+Attendance totals depend on the weekday of a future seed run; same-day reseeds remain reproducible. Today's lectures start as `NotMarked`, ready for teacher entry.
+
+The full regression ran on **26 November 2026** with a fresh local clone and isolated MongoDB data.
+
+- Seeds matched across two runs, including attendance, marks, timetable, calendar and notices. Six students had attendance below 75%.
+- The server passed **7 unit tests and 140 curl requests** covering every endpoint, student ownership, CORS, password changes, empty data and IST date boundaries.
+- The client passed **35 tests**, ESLint and the production build. Browser checks covered all ten routes at **1440 px and 375 px**, including menu dismissal and keyboard focus. The production build also passed the password-change and restoration flow, expired-session handling and recovery after an API restart.
+- Staff passed **4 unit tests**, helper checks and Streamlit AppTest submissions across all nine screens. Desktop Edge also rendered the teacher and admin screens, including both Plotly charts.
+- MongoDB, the attendance and dashboard API, the rendered Student dashboards and the Admin at-risk table returned the same overall attendance for S001 (56.3%), S002 (53.7%) and S003 (54.8%).
+- Both npm audits reported zero vulnerabilities. Python `pip check` reported no broken requirements.
+
+The [QA report](QA_REPORT.md) records the bugs, fixes, retests, observed warnings and remaining limits.
+
+To rerun the main automated checks, start at the repository root after installation and seeding. MongoDB must be running. The integration checks create and drop uniquely named disposable databases, so the database user needs those permissions. They expect the seeded demo credentials and preserve the configured demo data. `verify-curl.js` and `verify_ui.py` start their own temporary API; the normal API need not be running for these suites.
+
+```powershell
+cd college-erp/server
+npm test
+node verify-curl.js
+cd ../client
+npm test
+npm run lint
+npm run build
+cd ../staff
+..\.venv\Scripts\python.exe -m pip check
+..\.venv\Scripts\python.exe -m unittest test_data.py
+..\.venv\Scripts\python.exe verify.py
+..\.venv\Scripts\python.exe verify_ui.py
+```
+
+Optional checks against the normal running demo API (port 5000), from the repository root:
+
+```powershell
+cd college-erp/server
+node verify-api.js
+cd ../staff
+..\.venv\Scripts\python.exe verify_propagation.py
+```
+
+`verify-api.js` briefly changes a demo password and restores its original hash. `verify_propagation.py` briefly changes demo attendance and restores the exact original records. Run these optional checks on the local prototype without concurrent edits. Streamlit AppTest can print `missing ScriptRunContext` warnings when its helpers run outside a browser session; the test assertions and process exit status determine the result.
+
+## Assumptions and limits
+
+- BCA 2024/2025 are fictional batches. Six subjects are shared across cohorts; years 1–3 are demo attributes rather than derived academic progression.
+- Calendar, notices, syllabus and institute details are shared. Profiles, attendance and marks are private; timetables follow the student's batch/section.
+- Four daily periods run Monday–Saturday. Sunday displays an empty schedule.
+- Academic “today” uses India Standard Time. Date-only values use UTC midnight for the chosen calendar date.
+- Attendance is one record per student/subject/calendar day, even with multiple periods. Repeat saves update records; past corrections are allowed and future attendance is blocked.
+- Students with no conducted classes display 0% and an empty state; they are excluded from the at-risk count.
+- Teacher permissions follow assigned subjects and current timetable classes. One syllabus is shared per subject, editable by teachers assigned that subject.
+- Marks are unique per student/subject/exam. Blank cells are skipped; values must be between zero and the maximum. Repeat saves update results.
+- Admin students are searchable/read-only. Timetable, calendar and circular management supports add/delete; corrections use delete and add.
+- Staff writes directly to MongoDB. Reload or revisit other panels to see changes; there are no live push updates. Multi-record saves validate input but do not use MongoDB transactions.
+- Demo syllabus links start blank and are editable. Institute contacts are fictional and its website is a placeholder. The student's staff-portal link assumes port 8501.
+- Student tokens use browser local storage; staff login uses `st.session_state`. Password recovery, account administration, rate limiting, audit trails, deployment and production hardening are outside this prototype.
+
+## Troubleshooting
+
+- **MongoDB unavailable:** start local MongoDB or check Atlas credentials, URI/database name and your current IP allowlist. Both panels must use the same database.
+- **API refuses to start:** replace the example `JWT_SECRET` and check port 5000 is free.
+- **Student network/CORS error:** check API availability, `VITE_API_URL` and the matching `CLIENT_URL` browser origin. Restart after environment edits.
+- **Port 5173 occupied:** stop the other process or choose another Vite port and update `CLIENT_URL`. Vite uses a strict port.
+- **Login fails after reseeding:** sign out, refresh, then use the demo credentials. Old tokens reference IDs from the previous seed.
+- **Staff shows old data/configuration:** refresh the page, or restart Streamlit after changing its MongoDB environment.
+=======
+# project-instiora
+>>>>>>> 12610ad589836b8842513ee889cd2a44856ae309
+>>>>>>> de5f3a52e9474ffeb5b95b297fa500f19d7da4a6
