@@ -1,4 +1,6 @@
 import {
+  auditEvents,
+  type AuditEvent,
   identityPolicySchema,
   instituteDirectorySchema,
   type IdentityPolicy,
@@ -29,6 +31,7 @@ export interface AuthProviderLink {
   subject: string;
   tenantId?: string;
   email?: string;
+  institutional?: boolean;
   linkedAt: Date;
 }
 
@@ -71,24 +74,7 @@ interface RefreshToken {
   usedAt: Date | null;
 }
 
-const auditEvents = [
-  'attendance_updated', 'login', 'login_failed', 'logout', 'mark_updated', 'password_change_failed',
-  'password_changed', 'password_reset', 'refresh_reuse', 'identity_linked', 'identity_link_failed',
-  'identity_unlinked', 'identity_unlink_failed', 'identity_reauthenticated', 'identity_reauth_failed',
-  'identity_policy_changed', 'identity_invite_issued', 'identity_invite_reissued', 'identity_invite_revoked',
-  'identity_registration_csv', 'identity_password_reset', 'identity_email_changed', 'identity_role_changed',
-  'fee_demand_created', 'fee_demand_updated', 'fee_payment_recorded', 'fee_payment_reversed', 'fee_instructions_updated',
-  'fee_structure_created', 'fee_structure_updated',
-  'campus_publication_published', 'campus_leave_submitted', 'campus_leave_reviewed', 'campus_syllabus_updated',
-  'campus_grievance_submitted', 'campus_grievance_triaged', 'campus_grievance_replied',
-  'learning_assignment_created', 'learning_assignment_updated', 'learning_submission_saved', 'learning_submission_graded',
-  'learning_material_created', 'learning_material_updated', 'learning_lesson_plan_created', 'learning_lesson_plan_updated',
-  'learning_content_created', 'learning_content_updated',
-  'campus_module_updated', 'campus_service_updated', 'institute_directory_updated',
-  'library_book_created', 'library_book_updated', 'library_reservation_created', 'library_reservation_updated',
-  'gallery_album_created', 'gallery_album_updated', 'gallery_photo_added', 'gallery_photo_removed',
-] as const;
-export type AuditEvent = (typeof auditEvents)[number];
+export type { AuditEvent } from '@instiora/shared';
 
 interface AuditLog {
   instituteId: Types.ObjectId;
@@ -98,6 +84,8 @@ interface AuditLog {
   studentId?: Types.ObjectId;
   occurredAt: Date;
   requestId?: string;
+  previousRole?: User['role'];
+  newRole?: User['role'];
 }
 
 const embedded = { _id: false, strict: 'throw' } as const;
@@ -151,6 +139,7 @@ const authProviderSchema = new Schema<AuthProviderLink>({
   subject: { type: String, required: true, maxlength: 255 },
   tenantId: { type: String, maxlength: 64 },
   email: { type: String, maxlength: 254 },
+  institutional: { type: Boolean },
   linkedAt: { type: Date, required: true, default: Date.now },
 }, embedded);
 
@@ -235,8 +224,11 @@ const auditSchema = new Schema<AuditLog>({
   entityId: { type: Schema.Types.ObjectId, immutable: true },
   studentId: { type: Schema.Types.ObjectId, immutable: true },
   requestId: { type: String, immutable: true },
+  previousRole: { type: String, enum: [...roles], immutable: true },
+  newRole: { type: String, enum: [...roles], immutable: true },
 }, { collection: 'audit_logs', strict: 'throw', autoIndex: true });
-auditSchema.index({ instituteId: 1, occurredAt: -1 });
+auditSchema.index({ instituteId: 1, occurredAt: -1, _id: -1 });
+auditSchema.index({ instituteId: 1, event: 1, occurredAt: -1, _id: -1 });
 auditSchema.index({ instituteId: 1, userId: 1, occurredAt: -1 });
 
 export function createAuthModels(connection: Connection) {

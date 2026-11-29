@@ -1,7 +1,7 @@
 import type { AuthUser, CampusModule, Role } from "@instiora/shared";
 import { BookOpen, Calculator, CircleCheck, Code2, FlaskConical, Landmark, Settings } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentType, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import type { Portal } from "./auth-api";
 
@@ -85,6 +85,8 @@ export function PortalWorkspace({ portal, name, user, pages, signOut, children }
   children: ReactNode;
 }) {
   const { pathname } = useLocation();
+  const previousPath = useRef(pathname);
+  const main = useRef<HTMLElement>(null);
   const shortcuts = pages.flatMap(({ path, Shortcut }) => Shortcut ? [{ path, Shortcut }] : []);
 
   useEffect(() => {
@@ -93,6 +95,10 @@ export function PortalWorkspace({ portal, name, user, pages, signOut, children }
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (previousPath.current !== pathname) {
+      previousPath.current = pathname;
+      main.current?.focus({ preventScroll: true });
+    }
   }, [pathname]);
 
   return (
@@ -129,7 +135,7 @@ export function PortalWorkspace({ portal, name, user, pages, signOut, children }
           <div className="portal-sign-out">{signOut}</div>
         </div>
       </aside>
-      <main className="portal-main" id="portal-content" tabIndex={-1}>
+      <main ref={main} className="portal-main" id="portal-content" tabIndex={-1}>
         {shortcuts.length > 0 && (
           <nav className="mb-3 flex justify-end gap-2" aria-label="Portal shortcuts">
             {shortcuts.map(({ path, Shortcut }) => <Shortcut key={path} user={user} instituteName={name} />)}

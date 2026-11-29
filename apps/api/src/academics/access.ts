@@ -4,7 +4,7 @@ import {
 } from '@instiora/shared';
 import type { Response } from 'express';
 import { Types, type ClientSession } from 'mongoose';
-import type { SessionDependencies } from '../auth/context.js';
+import { lockIdentityPolicy, unauthenticated, type SessionDependencies } from '../auth/context.js';
 import { AppError } from '../errors.js';
 import type { NotificationModels } from '../notifications/models.js';
 import type { AcademicModels, Batch, Subject, Term, TimetableSlot } from './models.js';
@@ -70,6 +70,25 @@ export async function lockTerm(
   ).lean(), 'Term');
 }
 
+export async function lockScheduleWrite(deps: AcademicDependencies, actor: AuthUser, session: ClientSession) {
+  // Timetable writes and role changes must both take this lock before inspecting their assignments.
+  await lockIdentityPolicy(deps, session);
+  const valid = await deps.models.User.exists({
+    instituteId: deps.instituteId, _id: actor.id, role: actor.role, active: true,
+  }).session(session);
+  if (!valid) throw unauthenticated();
+}
+
+export async function requireActiveTeachers(deps: AcademicDependencies, teacherIds: readonly Types.ObjectId[], session: ClientSession) {
+  if (!teacherIds.length) return;
+  const count = await deps.models.User.countDocuments({
+    instituteId: deps.instituteId, _id: { $in: teacherIds }, role: 'teacher', active: true,
+  }).session(session);
+  if (count !== teacherIds.length) {
+    throw new AppError(409, 'ACTIVE_TEACHER_REQUIRED', 'Assign an active teacher before scheduling upcoming classes.');
+  }
+}
+
 export function todayInTimeZone(timeZone: string, now = new Date()): string {
   const parts = new Intl.DateTimeFormat('en', {
     timeZone, calendar: 'iso8601', numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -80,6 +99,25 @@ export function todayInTimeZone(timeZone: string, now = new Date()): string {
 
 export function weekdayOf(date: string): number {
   return new Date(`${date}T00:00:00.000Z`).getUTCDay() || 7;
+}
+
+export function upcomingSlotFilter(today: string) {
+  return { $or: [
+    { extraDate: { $gte: today } },
+    { extraDate: { $exists: false }, $or: [{ inactiveFrom: { $exists: false } }, { inactiveFrom: { $gt: today } }] },
+  ] };
+}
+
+export function hasUpcomingClass(
+  slot: Pick<TimetableSlot, 'activeFrom' | 'inactiveFrom' | 'extraDate' | 'weekday'>,
+  term: Pick<Term, 'startsOn' | 'endsOn'>,
+  today: string,
+) {
+  const { activeFrom = term.startsOn, inactiveFrom, extraDate, weekday } = slot;
+  const firstDay = [today, term.startsOn, activeFrom].sort().at(-1)!;
+  const occurrence = extraDate ?? new Date(Date.parse(`${firstDay}T00:00:00Z`) +
+    ((weekday - weekdayOf(firstDay) + 7) % 7) * 86_400_000).toISOString().slice(0, 10);
+  return occurrence >= firstDay && occurrence <= term.endsOn && (!inactiveFrom || occurrence < inactiveFrom);
 }
 
 export function activeOn(date: string) {

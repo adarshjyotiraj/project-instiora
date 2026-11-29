@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const roles = ['student', 'teacher', 'admin', 'staff'] as const;
 export const roleSchema = z.enum(roles);
 export type Role = z.infer<typeof roleSchema>;
+export const roleChangeSchema = z.object({ role: roleSchema.exclude(['student']) }).strict();
 
 export const oidcProviderNames = ['google', 'microsoft'] as const;
 export const oidcProviderNameSchema = z.enum(oidcProviderNames);

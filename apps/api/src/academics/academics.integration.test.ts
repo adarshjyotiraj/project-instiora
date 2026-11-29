@@ -2,10 +2,11 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { Types, type Connection } from 'mongoose';
 import { MemoryStore } from 'express-rate-limit';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
 import { hashPassword } from '../auth/crypto.js';
 import { createAuthRouter } from '../auth/router.js';
+import { createDashboardCache } from '../dashboards/cache.js';
 import { parseEnv } from '../env.js';
 import { createAuthModels } from '../models/auth.js';
 import { createLogger } from '../observability.js';
@@ -34,6 +35,12 @@ describe('core academic workflows', () => {
   let academics: ReturnType<typeof createAcademicModels>;
   let app: ReturnType<typeof createApp>;
   const rateLimitStores: MemoryStore[] = [];
+  const cacheEntries = new Map<string, string>();
+  const cacheGet = vi.fn(async (key: string) => cacheEntries.get(key) ?? null);
+  const cache = createDashboardCache({
+    get: cacheGet,
+    async set(key, value) { cacheEntries.set(key, value); },
+  });
 
   beforeAll(async () => {
     replica = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
@@ -64,12 +71,14 @@ describe('core academic workflows', () => {
         return store;
       },
       auth: await createAuthRouter({ ...deps, secureCookies: false, sendPasswordReset: async () => {} }),
-      academics: createAcademicRouter({ ...deps, academics, timeZone }),
+      academics: createAcademicRouter({ ...deps, academics, timeZone }, cache),
     });
   }, 180_000);
 
   beforeEach(() => {
     for (const store of rateLimitStores) store.resetAll();
+    cacheEntries.clear();
+    cacheGet.mockClear();
   });
 
   afterAll(async () => {
@@ -89,6 +98,7 @@ describe('core academic workflows', () => {
     await staff.get(api + '/profile').expect(200);
     await staff.get(api + '/slots').expect(403);
     await staff.get(api + '/admin/dashboard').expect(403);
+    expect(cacheGet).not.toHaveBeenCalled();
     const { agent: pending } = await signIn('pending.student');
     const result = await pending.get(api + '/profile').expect(403);
     expect(result.body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
@@ -218,6 +228,17 @@ describe('core academic workflows', () => {
     expect((await teacher.get(api + '/teacher/dashboard').expect(200)).body).toMatchObject({ today, pendingClasses: 1 });
     expect((await admin.get(api + '/admin/dashboard').query({ termId: term.id }).expect(200)).body)
       .toMatchObject({ summary: { percentage: 0 }, batches: { items: [{ batchId: batch.id, percentage: 0 }] } });
+
+    await admin.get(api + '/admin/dashboard').query({ termId: foreignTerm.id }).expect(404);
+    expect(cacheGet).toHaveBeenCalledTimes(1);
+    expect((await attendance(slot.id, 'Present')).status).toBeLessThan(300);
+    expect((await student.get(api + '/student/dashboard').expect(200)).body.summary.percentage).toBe(100);
+    expect((await admin.get(api + '/admin/dashboard').query({ termId: term.id, page: 2, limit: 1 }).expect(200)).body)
+      .toMatchObject({ summary: { percentage: 0 }, batches: { page: 2, limit: 1, items: [] } });
+    expect(cacheEntries.size).toBe(1);
+    cacheEntries.clear();
+    expect((await admin.get(api + '/admin/dashboard').query({ termId: term.id }).expect(200)).body)
+      .toMatchObject({ summary: { percentage: 100 }, batches: { items: [{ batchId: batch.id, percentage: 100 }] } });
 
     const mark = { studentId, title: 'Quiz', assessedOn: today, score: 9.5, maxScore: 10 };
     await otherTeacher.put(classPath(slot.id) + '/marks').send(mark).expect(404);

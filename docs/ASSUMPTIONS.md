@@ -51,3 +51,10 @@
 - Each student can have one assigned pickup stop. The vehicle, route and stop must all be active to show pickup details. A book copy is held while a reservation is reserved or collected. A cancellation or return releases the copy. Students can cancel their own uncollected reservations.
 - Only administrators publish gallery albums. Uploaded photos use JPEG, PNG or WebP and require alternative text. The college directory is available after sign-in. Website, logo, and social URLs use HTTPS.
 - A teacher can accept QR scans for today's scheduled class in a ten-minute window. The displayed token changes every 25 seconds. Closing and reopening a window invalidates earlier codes and preserves the one-scan limit for that class and date. Students use the browser camera. The teacher can adjust attendance in the class register.
+
+## Phase 5
+
+- The administrator's aggregate attendance counts can lag a write by up to 30 seconds. The shared Redis cache is keyed by institute and term, and the API reads MongoDB if the cache is unavailable. Teacher, student and at-risk calculations read from MongoDB on request.
+- Role changes apply to other active staff portal accounts. Student accounts keep their original role and academic history. Reassign or retire upcoming teacher slots before changing a teacher's role. A Google link created before role-change support may need a fresh Google sign-in to verify whether it belongs to Google Workspace.
+- The audit viewer exposes selected event fields to institute administrators. Institute-specific guidance should define how long audit records, request logs, and coordinated MongoDB and object-storage snapshots are retained.
+- Browser accessibility coverage uses axe WCAG A/AA checks and keyboard navigation on representative portal screens, including narrow-screen reflow. The k6 run uses a seeded API fixture. Deployment-specific identity, endpoint, and recovery checks are in the runbook and deployment guide.

@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { createApp } from './app.js';
 import { createAcademicModels } from './academics/models.js';
 import { createAcademicRouter } from './academics/router.js';
+import { createAuditRouter } from './audit/router.js';
 import { createAuthRouter } from './auth/router.js';
 import { createTransportModels } from './campus-transport/models.js';
 import { createGalleryUploadCleanup } from './campus/gallery/objects.js';
@@ -14,6 +15,7 @@ import { createQrAttendanceModels } from './campus/qr/models.js';
 import { createCampusRouter } from './campus/router.js';
 import { createCommunicationModels } from './communication/models.js';
 import { createCommunicationRouter } from './communication/router.js';
+import { createDashboardCache } from './dashboards/cache.js';
 import type { ApiConfig } from './env.js';
 import { listDueFeeInstallments } from './fees/due-installments.js';
 import { createFeeModels } from './fees/models.js';
@@ -113,7 +115,7 @@ export async function createRuntime(config: ApiConfig, testOptions?: { passwordL
       }));
       identity.use(await createIdentityMethodsRouter({ ...session, configuredProviders }));
       identity.use('/admin', createIdentityProvisioningRouter({
-        ...session, academics, invites, configuredProviders,
+        ...academic, invites, configuredProviders,
         studentUrl: config.STUDENT_WEB_URL.href, staffUrl: config.STAFF_WEB_URL.href,
         delivery: createIdentityInviteDelivery(config),
       }));
@@ -125,8 +127,11 @@ export async function createRuntime(config: ApiConfig, testOptions?: { passwordL
       learningApi.use(createLearningRouter(learningDeps));
       const app = createApp({
         config, auth, identity, logger,
+        audit: createAuditRouter(session),
         passwordLoginLimit: config.NODE_ENV === 'test' ? testOptions?.passwordLoginLimit : undefined,
-        academics: createAcademicRouter(academic),
+        academics: createAcademicRouter(academic, createDashboardCache(redis, (operation) => {
+          logger.warn({ operation }, 'Dashboard attendance cache unavailable');
+        })),
         fees: createFeesRouter(feesDeps),
         communication: createCommunicationRouter({
           ...academic, communication,

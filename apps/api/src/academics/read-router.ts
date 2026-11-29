@@ -15,6 +15,7 @@ import {
 } from '@instiora/shared';
 import { Router } from 'express';
 import { Types, type PipelineStage } from 'mongoose';
+import type { DashboardAttendanceCounts, DashboardAttendanceSnapshot, DashboardCache } from '../dashboards/cache.js';
 import { markResponses } from './records-router.js';
 import {
   activeOn, batchName, findTerm, pageOffset, parse, requireRole, slotResponses, termResponse, todayInTimeZone, weekdayOf,
@@ -25,7 +26,7 @@ import type { Term, TimetableSlot } from './models.js';
 type PageQuery = { page: number; limit: number };
 type AttendanceFilter = { instituteId: Types.ObjectId; termId: Types.ObjectId; studentId?: Types.ObjectId };
 type Count = { attended: number; missed: number };
-type Counts = { regular: Count; extra: Count };
+type Counts = DashboardAttendanceCounts;
 type CountGroup = { _id: { id: Types.ObjectId | null; isExtra: boolean } } & Count;
 
 const emptyCounts = (): Counts => ({ regular: { attended: 0, missed: 0 }, extra: { attended: 0, missed: 0 } });
@@ -55,13 +56,13 @@ async function selectedTerm(deps: AcademicDependencies, date: string, termId?: s
 async function attendanceCounts(
   deps: AcademicDependencies,
   filter: AttendanceFilter,
-  dimension: 'subjectId' | 'batchId' | null,
+  dimension: 'subjectId' | 'batchId',
   ids?: Types.ObjectId[],
 ) {
   const groups = await deps.academics.AttendanceRecord.aggregate<CountGroup>([
-    { $match: { ...filter, ...(dimension && ids ? { [dimension]: { $in: ids } } : {}), status: { $in: ['Present', 'Absent'] } } },
+    { $match: { ...filter, ...(ids ? { [dimension]: { $in: ids } } : {}), status: { $in: ['Present', 'Absent'] } } },
     { $group: {
-      _id: { id: dimension ? '$' + dimension : null, isExtra: '$isExtra' },
+      _id: { id: '$' + dimension, isExtra: { $ifNull: ['$isExtra', false] } },
       attended: { $sum: { $cond: [{ $eq: ['$status', 'Present'] }, 1, 0] } },
       missed: { $sum: { $cond: [{ $eq: ['$status', 'Absent'] }, 1, 0] } },
     } },
@@ -70,14 +71,14 @@ async function attendanceCounts(
   const overall = emptyCounts();
   for (const group of groups) {
     const key = group._id.id?.toHexString();
-    const counts = key ? stats.get(key) ?? emptyCounts() : overall;
     const period = group._id.isExtra ? 'extra' : 'regular';
-    counts[period] = { attended: group.attended, missed: group.missed };
+    overall[period].attended += group.attended;
+    overall[period].missed += group.missed;
     if (key) {
-      overall[period].attended += group.attended;
-      overall[period].missed += group.missed;
+      const counts = stats.get(key) ?? emptyCounts();
+      counts[period] = { attended: group.attended, missed: group.missed };
+      stats.set(key, counts);
     }
-    if (key) stats.set(key, counts);
   }
   return { stats, overall };
 }
@@ -266,25 +267,30 @@ async function adminDashboard(
   deps: AcademicDependencies,
   term: Term | null,
   query: PageQuery,
+  cache?: DashboardCache,
 ): Promise<AcademicAdminDashboard> {
   if (!term) return { term: null, summary: toSummary(emptyCounts()), batches: pageOf(query, [], 0) };
   const tenant = { instituteId: deps.instituteId };
-  const filter = { ...tenant, termId: term._id };
-  const [rows, total, { overall }] = await Promise.all([
+  const scope = { ...tenant, termId: term._id };
+  async function loadAttendance(): Promise<DashboardAttendanceSnapshot> {
+    const { stats, overall } = await attendanceCounts(deps, scope, 'batchId');
+    return { overall, batches: Object.fromEntries(stats) };
+  }
+  const [rows, total, attendance] = await Promise.all([
     deps.academics.Batch.find(tenant).sort({ course: 1, year: 1, semester: 1, section: 1, _id: 1 })
       .skip(pageOffset(query)).limit(query.limit).lean(),
     deps.academics.Batch.countDocuments(tenant),
-    attendanceCounts(deps, filter, null),
+    cache ? cache.attendance(scope, loadAttendance) : loadAttendance(),
   ]);
-  const { stats } = await attendanceCounts(deps, filter, 'batchId', rows.map(({ _id }) => _id));
   const batches = rows.map((batch) => {
-    const { attended, missed, total, percentage } = toSummary(stats.get(batch._id.toHexString()) ?? emptyCounts());
-    return { batchId: batch._id.toHexString(), batchName: batchName(batch), attended, missed, total, percentage };
+    const batchId = batch._id.toHexString();
+    const { attended, missed, total, percentage } = toSummary(attendance.batches[batchId] ?? emptyCounts());
+    return { batchId, batchName: batchName(batch), attended, missed, total, percentage };
   });
-  return { term: termResponse(term), summary: toSummary(overall), batches: pageOf(query, batches, total) };
+  return { term: termResponse(term), summary: toSummary(attendance.overall), batches: pageOf(query, batches, total) };
 }
 
-export function createAcademicReadRouter(deps: AcademicDependencies) {
+export function createAcademicReadRouter(deps: AcademicDependencies, cache?: DashboardCache) {
   const router = Router();
 
   router.get('/student/terms', async (req, res) => {
@@ -349,7 +355,7 @@ export function createAcademicReadRouter(deps: AcademicDependencies) {
     requireRole(res, 'admin');
     const { termId, ...query } = parse(termPageQuerySchema, req.query);
     const term = await selectedTerm(deps, todayInTimeZone(deps.timeZone), termId);
-    res.json(await adminDashboard(deps, term, query));
+    res.json(await adminDashboard(deps, term, query, cache));
   });
 
   return router;

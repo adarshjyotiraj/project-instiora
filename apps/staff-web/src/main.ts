@@ -1,7 +1,7 @@
 import { mountPortal } from "@instiora/portal-ui";
 import type { PortalPage, PortalPageProps } from "@instiora/portal-ui";
 import "@instiora/portal-ui/styles.css";
-import { BellRing, BookOpen, CalendarCheck, CalendarDays, ClipboardList, LayoutDashboard, LibraryBig, Receipt, ShieldCheck } from "lucide-react";
+import { BellRing, BookOpen, CalendarCheck, CalendarDays, ClipboardList, LayoutDashboard, LibraryBig, Receipt, ScrollText, ShieldCheck } from "lucide-react";
 import { createElement } from "react";
 import { Link } from "react-router-dom";
 import { lazyStaffPage } from "./lazy-page";
@@ -11,6 +11,7 @@ const AdminOverview = lazyStaffPage(() => import("./admin-dashboard"));
 const AdminAcademics = lazyStaffPage(() => import("./admin-academics"));
 const AdminIdentity = lazyStaffPage(() => import("./admin-identity"));
 const AdminFees = lazyStaffPage(() => import("./admin-fees"));
+const AdminAudit = lazyStaffPage(() => import("./admin-audit"));
 const loadCommunication = () => import("./communication-pages");
 const StaffNotices = lazyStaffPage(async () => ({ default: (await loadCommunication()).StaffNoticesPage }));
 const StaffCalendar = lazyStaffPage(async () => ({ default: (await loadCommunication()).StaffCalendarPage }));
@@ -39,6 +40,7 @@ const pages: PortalPage[] = [
   { path: "academics", label: "Academics", icon: LibraryBig, Component: AdminAcademics, roles: ["admin"] },
   { path: "identity", label: "Identity", icon: ShieldCheck, Component: AdminIdentity, roles: ["admin"] },
   { path: "fees", label: "Fees", icon: Receipt, Component: AdminFees, roles: ["admin"] },
+  { path: "audit", label: "Audit log", icon: ScrollText, Component: AdminAudit, roles: ["admin"] },
   { path: "notices", label: "Notices", icon: BellRing, Component: StaffNotices },
   { path: "calendar", label: "Calendar", icon: CalendarDays, Component: StaffCalendar },
   { path: "leave", label: "Leave", icon: CalendarCheck, Component: StaffLeave, roles: ["admin", "teacher"] },

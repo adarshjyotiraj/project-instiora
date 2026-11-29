@@ -60,7 +60,7 @@ export async function writeAudit(
   event: AuditEvent,
   userId?: Types.ObjectId,
   session?: ClientSession,
-  target?: { entityId?: Types.ObjectId; studentId?: Types.ObjectId },
+  target?: { entityId?: Types.ObjectId; studentId?: Types.ObjectId; previousRole?: User['role']; newRole?: User['role'] },
 ) {
   const requestId = typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined;
   const entry = { instituteId, event, userId, requestId, ...target };

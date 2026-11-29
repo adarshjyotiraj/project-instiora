@@ -7,7 +7,8 @@ import type { ClientSession, FilterQuery, Types } from 'mongoose';
 import { z } from 'zod';
 import { AppError } from '../errors.js';
 import {
-  activeOn, findTerm, lockTerm, overlappingPeriod, pageOffset, parse, recordId, requireActivePeriod, requireRecord,
+  activeOn, findTerm, hasUpcomingClass, lockScheduleWrite, lockTerm, overlappingPeriod, pageOffset, parse, recordId,
+  requireActivePeriod, requireActiveTeachers, requireRecord,
   requireRole, requireTermDate, slotResponses, slotSort,
   todayInTimeZone, uniqueWrite, weekdayOf,
   type AcademicDependencies,
@@ -151,9 +152,10 @@ export function createAcademicScheduleRouter(deps: AcademicDependencies) {
   });
 
   router.post('/slots', async (req, res) => {
-    requireRole(res, 'admin');
+    const user = requireRole(res, 'admin');
     const input = parse(slotSchema, req.body);
     const slot = await academics.connection.transaction(async (session) => {
+      await lockScheduleWrite(deps, user, session);
       const term = await validateSlot(input, session);
       requireActivePeriod(term, input);
       await requireNoRecurringOverlap(term, input, session);
@@ -169,6 +171,7 @@ export function createAcademicScheduleRouter(deps: AcademicDependencies) {
     const { activeFrom, ...input } = parse(slotUpdateSchema, req.body);
     const id = recordId(req.params.id);
     const slot = await uniqueWrite(() => academics.connection.transaction(async (session) => {
+      await lockScheduleWrite(deps, user, session);
       const current = await managedSlot(deps, user, id, session);
       const term = await validateSlot(input, session);
       const start = activeFrom === undefined ? current.activeFrom : activeFrom ?? undefined;
@@ -218,11 +221,15 @@ export function createAcademicScheduleRouter(deps: AcademicDependencies) {
     const { inactiveFrom } = parse(academicEndSchema, req.body);
     const id = recordId(req.params.id);
     const slot = await academics.connection.transaction(async (session) => {
+      await lockScheduleWrite(deps, user, session);
       const current = await managedSlot(deps, user, id, session);
       if (current.extraDate) throw new AppError(400, 'VALIDATION_ERROR', 'Only recurring slots can be retired.');
       const term = await lockTerm(deps, current.termId, session);
       const proposed = { ...current, inactiveFrom: inactiveFrom ?? undefined };
       requireActivePeriod(term, proposed);
+      if (hasUpcomingClass(proposed, term, todayInTimeZone(deps.timeZone))) {
+        await requireActiveTeachers(deps, [current.teacherId], session);
+      }
       await requireNoRecurringOverlap(term, proposed, session, id);
       if (inactiveFrom !== null) {
         const filter = { instituteId, slotId: id };
@@ -245,10 +252,12 @@ export function createAcademicScheduleRouter(deps: AcademicDependencies) {
     const { date, startTime, endTime } = parse(extraSlotSchema, req.body);
     const id = recordId(req.params.id);
     const row = await uniqueWrite(() => academics.connection.transaction(async (session) => {
+      await lockScheduleWrite(deps, user, session);
       const parent = await managedSlot(deps, user, id, session);
       const { termId, batchId, subjectId, teacherId, room } = parent;
       const term = await lockTerm(deps, termId, session);
       requireActiveSlotDate(parent, term, date);
+      if (date >= todayInTimeZone(deps.timeZone)) await requireActiveTeachers(deps, [teacherId], session);
       const [slot] = await academics.TimetableSlot.create([{
         instituteId, termId, batchId, subjectId, teacherId, room,
         weekday: weekdayOf(date), startTime, endTime, extraDate: date,

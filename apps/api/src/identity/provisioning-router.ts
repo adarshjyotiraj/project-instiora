@@ -1,22 +1,22 @@
 import {
-  normalizedEmailSchema, objectIdSchema, oidcProviderNames, paginationSchema, type IdentityPolicy, type OidcProviderName,
+  normalizedEmailSchema, objectIdSchema, oidcProviderNames, paginationSchema, roleChangeSchema, type IdentityPolicy, type OidcProviderName,
 } from '@instiora/shared';
 import { Router, type Request, type Response } from 'express';
 import { Types, type ClientSession } from 'mongoose';
 import { z } from 'zod';
-import { pageOffset, parse, recordId, requireRecord, requireRole, uniqueWrite } from '../academics/access.js';
-import type { AcademicModels } from '../academics/models.js';
-import { writeAudit, type SessionDependencies } from '../auth/context.js';
+import { pageOffset, parse, recordId, requireRecord, requireRole, uniqueWrite, type AcademicDependencies } from '../academics/access.js';
+import { unauthenticated, writeAudit } from '../auth/context.js';
 import { createOpaqueToken, hashPassword } from '../auth/crypto.js';
-import { revokeUserSessions } from '../auth/session.js';
+import { activeSessionQuery, readAuthenticatedUser, revokeUserSessions } from '../auth/session.js';
 import { AppError } from '../errors.js';
 import type { User } from '../models/auth.js';
 import {
   inviteChannels, inviteProviderChoices, inviteResponse, issueIdentityInvite, type IdentityInviteModel, type InviteProviderChoice,
 } from './invite.js';
 import type { IdentityInviteDelivery } from './invite-delivery.js';
-import { lockIdentityPolicy, providerEnabled } from './methods.js';
+import { lockIdentityPolicy, providerEnabled, requireRecentReauthentication } from './methods.js';
 import { readRegistrationCsv, registrationRowLimit, registrationRowSchema, smsNumberSchema } from './provisioning-csv.js';
+import { requireNoUpcomingClasses, requireRoleSignIn } from './role-change.js';
 
 const providerSchema = z.enum(inviteProviderChoices);
 const deliverySchema = z.object({ delivery: z.enum(inviteChannels), phone: smsNumberSchema.optional() }).strict();
@@ -35,8 +35,7 @@ const accountConflict = 'The username or email is already in use.';
 const inviteConflict = 'This account already has a pending invite. Reissue it to change the sign-in provider or delivery channel.';
 const inviteInactive = () => new AppError(409, 'INVITE_INACTIVE', 'This invite is no longer pending.');
 
-export interface ProvisioningDependencies extends SessionDependencies {
-  academics: AcademicModels;
+export interface ProvisioningDependencies extends AcademicDependencies {
   invites: IdentityInviteModel;
   delivery: IdentityInviteDelivery;
   studentUrl: string | URL;
@@ -130,6 +129,12 @@ export function createIdentityProvisioningRouter(deps: ProvisioningDependencies)
 
   function activeUser(userId: Types.ObjectId | string, session: ClientSession) {
     return models.User.findOne({ _id: userId, instituteId, active: true }).session(session).lean();
+  }
+
+  async function revokePendingInvites(userId: Types.ObjectId, session: ClientSession) {
+    await invites.updateMany({ instituteId, userId, status: 'pending' }, {
+      $set: { status: 'revoked', revokedAt: new Date() },
+    }, { session });
   }
 
   async function issue(input: z.infer<typeof inviteSchema>, res: Response) {
@@ -270,12 +275,50 @@ export function createIdentityProvisioningRouter(deps: ProvisioningDependencies)
         $set: { email }, $unset: { resetTokenHash: '', resetExpiresAt: '' }, $inc: { credentialVersion: 1 },
       }, { session, new: true, runValidators: true }).lean(), 'Student');
       await revokeUserSessions(deps, updated, session);
-      await invites.updateMany({ instituteId, userId: updated._id, status: 'pending' }, {
-        $set: { status: 'revoked', revokedAt: new Date() },
-      }, { session });
+      await revokePendingInvites(updated._id, session);
       await writeAudit(deps, res, 'identity_email_changed', adminId(res), session, { studentId: updated._id });
       return updated;
     }), accountConflict);
+    res.json({ user: accountResponse(user) });
+  });
+
+  router.patch('/users/:userId/role', async (req, res) => {
+    const { role } = parse(roleChangeSchema, req.body);
+    const userId = recordId(req.params.userId);
+    const { claims } = await readAuthenticatedUser(deps, req);
+    if (userId.equals(claims.userId)) {
+      throw new AppError(409, 'OWN_ROLE_CHANGE', 'Ask another administrator to change your account role.');
+    }
+
+    const user = await transaction(async (session) => {
+      const { settings } = await lockIdentityPolicy(deps, session);
+      const actor = await models.User.exists({
+        instituteId, _id: claims.userId, credentialVersion: claims.version, active: true, role: 'admin',
+      }).session(session);
+      if (!actor) throw unauthenticated();
+      await requireRecentReauthentication(deps, claims, session);
+      const { model, filter: sessionFilter } = activeSessionQuery(deps, claims);
+      // Serialize a privileged write with logout, which can revoke the proof independently of the institute lock.
+      const touched = await model.updateOne(sessionFilter, { $currentDate: { updatedAt: true } }, { session, timestamps: false });
+      if (!touched.matchedCount) throw unauthenticated();
+
+      const filter = { _id: userId, instituteId, active: true };
+      const target = requireRecord(await models.User.findOne(filter).select('+passwordHash').session(session).lean(), 'Account');
+      if (target.role === 'student') {
+        throw new AppError(409, 'STUDENT_ROLE_CHANGE', 'Student accounts must keep their student role.');
+      }
+      if (target.role === role) return target;
+      requireRoleSignIn(target, role, settings, configuredProviders);
+      if (target.role === 'teacher') await requireNoUpcomingClasses(deps, userId, session);
+
+      const updated = requireRecord(await models.User.findOneAndUpdate({ ...filter, role: target.role }, {
+        $set: { role }, $unset: { resetTokenHash: '', resetExpiresAt: '' }, $inc: { credentialVersion: 1 },
+      }, { session, new: true, runValidators: true }).lean(), 'Account');
+      await revokeUserSessions(deps, updated, session);
+      await revokePendingInvites(userId, session);
+      await writeAudit(deps, res, 'identity_role_changed', actor._id, session, { entityId: userId, previousRole: target.role, newRole: role });
+      return updated;
+    });
     res.json({ user: accountResponse(user) });
   });
 

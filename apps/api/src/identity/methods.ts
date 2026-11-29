@@ -43,7 +43,7 @@ async function hasRecentReauthentication(deps: SessionDependencies, proof: Proof
 
 export async function requireRecentReauthentication(deps: SessionDependencies, proof: Proof, session?: ClientSession) {
   if (!await hasRecentReauthentication(deps, proof, session)) {
-    throw new AppError(403, 'REAUTHENTICATION_REQUIRED', 'Verify your sign-in again to manage sign-in methods.');
+    throw new AppError(403, 'REAUTHENTICATION_REQUIRED', 'Verify your sign-in again to continue.');
   }
 }
 

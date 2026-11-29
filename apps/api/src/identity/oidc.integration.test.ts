@@ -108,7 +108,7 @@ describe('OIDC', () => {
       expect(body.user).toMatchObject({ id: account.id, mustChangePassword: false });
     });
     expect(await models.User.findById(account.id).lean()).toMatchObject({
-      mustChangePassword: true, authProviders: [{ provider: 'google', subject: 'institutional-sub' }],
+      mustChangePassword: true, authProviders: [{ provider: 'google', subject: 'institutional-sub', institutional: true }],
     });
     expect(await models.RefreshSession.findOne({ userId: account._id }).lean()).toMatchObject({ method: 'google' });
     await callback(googlePath, flow).expect(303).expect('Location', 'http://localhost:5173/login?oidc=failed');
@@ -126,6 +126,9 @@ describe('OIDC', () => {
     await callback(googlePath, flow).expect(303).expect('Location', 'http://localhost:5173/login?oidc=signed-in');
     expect(await models.RefreshSession.exists({ userId: linked._id })).toBeTruthy();
     expect(await models.RefreshSession.exists({ userId: other._id })).toBeNull();
+    expect(await models.User.findById(linked.id).lean()).toMatchObject({
+      authProviders: [{ subject: 'stable', institutional: true, email: other.email }],
+    });
 
     const invalidDomain = await begin(googlePath, { portal: 'student' });
     exchange.mockResolvedValueOnce(google('stable', { email: 'stable-subject@other.edu', hd: 'other.edu' }));
@@ -177,9 +180,16 @@ describe('OIDC', () => {
     await callback(googlePath, flow).expect(303).expect('Location', 'http://localhost:5173/login?oidc=signed-in');
     expect(await invites.findById(issued.invite.id).lean()).toMatchObject({ status: 'consumed' });
     expect(await models.User.findById(account.id).lean()).toMatchObject({
-      authProviders: [{ provider: 'google', subject: 'printed-invite-sub' }],
+      authProviders: [{ provider: 'google', subject: 'printed-invite-sub', institutional: false, email: 'invitee@gmail.com' }],
     });
     expect(await models.RefreshSession.exists({ userId: account._id, method: 'google' })).toBeTruthy();
+
+    const linkedFlow = await begin(googlePath, { portal: 'student' });
+    exchange.mockResolvedValueOnce(google('printed-invite-sub', { email_verified: false, hd: undefined }));
+    await callback(googlePath, linkedFlow).expect(303).expect('Location', 'http://localhost:5173/login?oidc=signed-in');
+    const linked = await models.User.findById(account.id).lean();
+    expect(linked?.authProviders[0]).toMatchObject({ subject: 'printed-invite-sub', institutional: false });
+    expect(linked?.authProviders[0]).not.toHaveProperty('email');
   });
 
   it('audits a rejected provider sign-in start', async () => {

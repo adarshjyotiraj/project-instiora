@@ -2,6 +2,8 @@
 
 Instiora is a college ERP with separate student and staff portals. It supports academic records, administrator-managed sign-in, offline fees, campus publications, learning, and student support. See the [architecture](docs/ARCHITECTURE.md) and [assumptions](docs/ASSUMPTIONS.md).
 
+For deployment and operations, see the [deployment guide](docs/DEPLOYMENT.md), [operations and recovery runbook](docs/RUNBOOK.md), [OWASP review](docs/SECURITY-REVIEW.md), and [k6 profiles](load/README.md).
+
 ## Local configuration
 
 Copy `.env.example` to `.env` and paste the generated value into `JWT_SECRET`. Both API replicas use this same secret to validate sessions.
@@ -103,6 +105,8 @@ Sign in as an administrator and open **Identity** to enable either provider, ent
 
 Use **Identity** to find registered accounts, issue or re-issue invites, change student login emails, or generate temporary passwords. Printed invites can be handed to students who have no registered email address. SMTP sends email invites. SMS delivery uses `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER`. Delivery failure is reported alongside the invite so an administrator can re-issue it using another channel. Printed links, codes, and generated passwords appear only in the issuing response.
 
+To change another staff portal account's role, verify your sign-in under **Profile & settings** and open the account in **Identity → Accounts**. The role change ends the account's existing sessions and revokes pending invites. The audit log records the previous and new roles.
+
 For bulk registration, upload a CSV with a header row. `username` and `displayName` are required. Optional fields include `email`, `phone`, `admissionNumber` and `batchId`. Import results identify failed rows so they can be corrected and submitted again. An email is required for email delivery, and SMS delivery uses an international phone number. Users with a temporary password choose a new password at first sign-in.
 
 ## Academic setup
@@ -124,6 +128,10 @@ Teachers can open **Classes** or today's schedule to record attendance, add an e
 - Teachers use **Learning** to post assignments, study material, lesson plans, and LMS content for assigned classes. Students can search assignments and filter by due month, submit text and files, and view grades and feedback. The teacher dashboard links to **Pending submissions**. Administrators can manage learning records across the institute.
 - The mail shortcut opens **Inbox**, where users can read and reply to messages or start a conversation with an eligible recipient. The help-desk shortcut opens **Grievances**. Students can open and reply to their own tickets. Administrators can assign and resolve tickets, and assigned staff can reply.
 - Compose provisions a private local object storage bucket. For native development or deployment, set `S3_BUCKET` and `S3_REGION` and give the API credentials for that bucket. The standard AWS credential chain is used when both explicit key variables are absent. Set `S3_ENDPOINT` for compatible storage, `S3_PUBLIC_ENDPOINT` when browsers use a different origin, and `S3_FORCE_PATH_STYLE=true` if required by the provider. Allow browser `POST` requests from both portal origins in the bucket CORS policy. Text-only learning works without a storage configuration.
+
+## Audit log
+
+In the Staff Portal, administrators can open **Audit log**, filter by event type, and page through institute activity with request IDs for correlation.
 
 ## Campus services
 

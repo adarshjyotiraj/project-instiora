@@ -10,3 +10,4 @@ export * from './campus.js';
 export * from './campus-transport.js';
 export * from './library.js';
 export * from './qr-attendance.js';
+export * from './audit.js';

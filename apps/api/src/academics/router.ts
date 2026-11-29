@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { createRequireAuth, requireExpectedActor } from '../auth/router.js';
+import type { DashboardCache } from '../dashboards/cache.js';
 import type { AcademicDependencies } from './access.js';
 import { createAcademicEnrollmentsRouter } from './enrollments-router.js';
 import { createAcademicPeopleRouter } from './people-router.js';
@@ -8,7 +9,7 @@ import { createAcademicRecordsRouter } from './records-router.js';
 import { createAcademicScheduleRouter } from './schedule-router.js';
 import { createAcademicSettingsRouter } from './settings-router.js';
 
-export function createAcademicRouter(deps: AcademicDependencies) {
+export function createAcademicRouter(deps: AcademicDependencies, cache?: DashboardCache) {
   const router = Router();
   router.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -21,6 +22,6 @@ export function createAcademicRouter(deps: AcademicDependencies) {
   router.use(createAcademicEnrollmentsRouter(deps));
   router.use(createAcademicScheduleRouter(deps));
   router.use(createAcademicRecordsRouter(deps));
-  router.use(createAcademicReadRouter(deps));
+  router.use(createAcademicReadRouter(deps, cache));
   return router;
 }

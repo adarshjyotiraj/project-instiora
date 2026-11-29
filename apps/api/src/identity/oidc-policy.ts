@@ -2,7 +2,7 @@ import { normalizedEmailSchema, type IdentityPolicy, type OidcProviderName } fro
 import { z } from 'zod';
 
 const tenantIdSchema = z.string().uuid().toLowerCase();
-const microsoftPersonalTenant = '9188040d-6c67-4c5b-b112-36a304b66dad';
+export const microsoftPersonalTenant = '9188040d-6c67-4c5b-b112-36a304b66dad';
 
 export interface OidcIdentity {
   provider: OidcProviderName;

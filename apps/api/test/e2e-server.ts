@@ -34,6 +34,10 @@ async function main() {
       WEB_ORIGINS: [student.origin, staff.origin].join(','),
       STUDENT_WEB_URL: student.href,
       STAFF_WEB_URL: staff.href,
+      // Printable invitations require a configured provider. No browser test signs in to Google.
+      GOOGLE_OIDC_CLIENT_ID: 'browser-test-client',
+      GOOGLE_OIDC_CLIENT_SECRET: 'browser-test-secret',
+      GOOGLE_OIDC_REDIRECT_URI: new URL('/api/v1/identity/oidc/google/callback', student).href,
       LOG_LEVEL: 'warn',
     });
     const connection = await connectMongo(config.MONGODB_URI);
@@ -43,6 +47,7 @@ async function main() {
       await seedDemoData(models, config.TENANT_INSTITUTE_ID, 'test', config.INSTITUTE_TIME_ZONE);
       const academics = createAcademicModels(connection);
       const instituteId = config.TENANT_INSTITUTE_ID;
+      await models.Institute.updateOne({ instituteId }, { $set: { 'settings.google.enabled': true } });
       await models.User.create({
         instituteId,
         role: 'student',

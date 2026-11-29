@@ -90,7 +90,7 @@ function looksLikeConflict(error: unknown) {
 async function addProviderLink(deps: OidcDependencies, user: User, identity: OidcIdentity, session: ClientSession) {
   const providerLink: AuthProviderLink = {
     provider: identity.provider, subject: identity.subject, tenantId: identity.tenantId,
-    email: identity.email, linkedAt: new Date(),
+    email: identity.email, institutional: identity.institutional, linkedAt: new Date(),
   };
   try {
     const update = await deps.models.User.updateOne({
@@ -102,6 +102,17 @@ async function addProviderLink(deps: OidcDependencies, user: User, identity: Oid
     if (looksLikeConflict(error)) throw rejected();
     throw error;
   }
+}
+
+async function rememberGoogleLinkClassification(deps: OidcDependencies, user: User, identity: OidcIdentity, session: ClientSession) {
+  if (identity.provider !== 'google') return;
+  const linked = user.authProviders.find(({ provider, subject }) => provider === 'google' && subject === identity.subject);
+  if (!linked || (linked.institutional === identity.institutional && linked.email === identity.email)) return;
+  await deps.models.User.updateOne({ _id: user._id, instituteId: deps.instituteId, ...identityFilter(identity) }, {
+    $set: { 'authProviders.$.institutional': identity.institutional,
+      ...(identity.email && { 'authProviders.$.email': identity.email }) },
+    ...(!identity.email && { $unset: { 'authProviders.$.email': '' } }),
+  }, { session });
 }
 
 function hasFreshProviderAuthentication(claims: Record<string, unknown>, flow: OidcState) {
@@ -233,6 +244,7 @@ export function createOidcRouter(deps: OidcDependencies) {
       if (flow.operation === 'reauth') {
         if (!hasFreshProviderAuthentication(claims, flow)) throw rejected();
         await setRecentReauthentication(deps, proof, flow.provider, session);
+        await rememberGoogleLinkClassification(deps, user, identity, session);
         await writeAudit(deps, res, 'identity_reauthenticated', user._id, session);
         return { outcome: 'reauthenticated' as const };
       }
@@ -253,6 +265,7 @@ export function createOidcRouter(deps: OidcDependencies) {
     if (linked) {
       if (flow.inviteHash) throw rejected();
       assertEligible(linked, flow, identity, settings);
+      await rememberGoogleLinkClassification(deps, linked, identity, session);
       return linked;
     }
 

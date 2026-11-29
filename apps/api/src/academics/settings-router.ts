@@ -1,23 +1,35 @@
 import {
-  batchSchema, paginationSchema, subjectSchema, termSchema, type AcademicPage,
+  batchSchema, paginationSchema, subjectSchema, termSchema, type AcademicPage, type AuthUser,
 } from '@instiora/shared';
 import { Router } from 'express';
 import type { Model, PipelineStage, SortOrder, Types } from 'mongoose';
 import type { z, ZodType } from 'zod';
 import { AppError } from '../errors.js';
 import {
-  batchResponse, lockTerm, pageOffset, parse, recordId, requireRecord, requireRole, subjectResponse, termResponse,
-  uniqueWrite, type AcademicDependencies,
+  batchResponse, hasUpcomingClass, lockScheduleWrite, lockTerm, pageOffset, parse, recordId, requireActiveTeachers,
+  requireRecord, requireRole, subjectResponse, termResponse, todayInTimeZone, uniqueWrite, upcomingSlotFilter,
+  type AcademicDependencies,
 } from './access.js';
 
 export function createAcademicSettingsRouter(deps: AcademicDependencies) {
   const router = Router();
   const { academics, instituteId } = deps;
 
-  async function updateTerm(id: Types.ObjectId, input: z.infer<typeof termSchema>) {
+  async function updateTerm(id: Types.ObjectId, input: z.infer<typeof termSchema>, actor: AuthUser) {
     return academics.connection.transaction(async (session) => {
+      await lockScheduleWrite(deps, actor, session);
       const current = await lockTerm(deps, id, session);
       const { startsOn, endsOn } = input;
+      const today = todayInTimeZone(deps.timeZone);
+      if (endsOn >= today && (startsOn < current.startsOn || endsOn > current.endsOn)) {
+        const slots = await academics.TimetableSlot.find({ instituteId, termId: id, ...upcomingSlotFilter(today) })
+          .select('teacherId weekday activeFrom inactiveFrom extraDate').session(session).lean();
+        const teachers = new Map<string, Types.ObjectId>();
+        for (const slot of slots) {
+          if (hasUpcomingClass(slot, input, today)) teachers.set(slot.teacherId.toString(), slot.teacherId);
+        }
+        await requireActiveTeachers(deps, [...teachers.values()], session);
+      }
       if (startsOn > current.startsOn || endsOn < current.endsOn) {
         const outsideTerm = (...fields: string[]) => ({
           instituteId, termId: id, $or: fields.flatMap((field) => [
@@ -63,7 +75,7 @@ export function createAcademicSettingsRouter(deps: AcademicDependencies) {
   function catalog<T extends { instituteId: Types.ObjectId }, Input extends object, Output>(
     path: string, model: Model<T>, schema: ZodType<Input>,
     serialize: (record: T) => Output, sort: Record<string, SortOrder>, label: string, conflict: string,
-    update: (id: Types.ObjectId, input: Input) => Promise<T | null> = (id, input) => model.findOneAndUpdate(
+    update: (id: Types.ObjectId, input: Input, actor: AuthUser) => Promise<T | null> = (id, input) => model.findOneAndUpdate(
       { _id: id, instituteId }, { $set: input }, { new: true, runValidators: true },
     ).exec(),
   ) {
@@ -87,10 +99,10 @@ export function createAcademicSettingsRouter(deps: AcademicDependencies) {
     });
 
     router.patch(`${path}/:id`, async (req, res) => {
-      requireRole(res, 'admin');
+      const actor = requireRole(res, 'admin');
       const input = parse(schema, req.body);
       const id = recordId(req.params.id);
-      const row = await uniqueWrite(() => update(id, input), conflict);
+      const row = await uniqueWrite(() => update(id, input, actor), conflict);
       res.json(serialize(requireRecord(row, label)));
     });
   }

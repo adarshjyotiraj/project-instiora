@@ -46,6 +46,8 @@ Invites grant a pre-registered user permission to link a provider under the inst
 
 Managing linked methods requires a recent proof from an existing enabled method in the active session. A user must retain an enabled sign-in method. Unlinking revokes sessions created with that method and clears matching reauthentication proofs. Invite and account provisioning, policy changes, provider linking and unlinking, and rejected attempts are written to the tenant's audit log.
 
+Changing another staff portal account's role also requires recent reauthentication. The API checks the account's sign-in methods against the destination role and preserves historical classes. One MongoDB transaction applies the role, advances the credential version, revokes sessions and pending invites, clears outstanding password-reset credentials, and records the previous and new roles in the audit log.
+
 ## Academic records and access
 
 `/api/academics` requires an active session and enforces the temporary-password gate. Admin routes manage academic setup. Teacher routes verify slot assignment, then resolve enrollments from the slot's term, batch and subject. Student routes derive the student ID from the current session and scope timetable entries to matching enrollments. The student term picker uses `/api/academics/student/terms`, which lists enrolled terms with the newest start date first. Each lookup and aggregation is tenant-scoped. Lists return `items`, `page`, `limit`, and `total`. The student dashboard uses capped previews and links to the full lists.
@@ -53,6 +55,10 @@ Managing linked methods requires a recent proof from an existing enabled method 
 Portal academic requests send the user ID and role shown in the current tab as an account precondition. The API compares these values with the authenticated session and returns `409` before processing the request if they differ. If another tab switches accounts, the stale tab reloads its session and discards its academic query cache. It leaves the rejected request unapplied.
 
 Terms, batches, subjects, student profiles, enrollments, timetable slots, attendance, and marks use indexed MongoDB collections. Teacher accounts use the existing user collection. The attendance index enforces one record per student, slot and date. Attendance and mark writes validate dates and roster membership. Transactions pair changes with audit records and serialize dated writes against slot reassignment, enrollment changes, class schedule changes, and term edits. Enrollment windows cannot overlap for the same student, term and subject, even across batches. The API rejects term or window edits that would exclude existing records or create overlaps. The shared package supplies the status, counting and percentage rules used by attendance reports and dashboard warnings.
+
+The administrator attendance chart shares one 30-second Redis snapshot per institute and term across API replicas. A cache miss or invalid entry loads the grouped counts from MongoDB. Batch names and pagination still come from MongoDB. Student attendance, teacher dashboards, and the at-risk list read their underlying records on request.
+
+`/api/v1/audit` pages through institute audit events for administrators and supports an event-type filter. The handler returns explicitly selected fields and uses the event time and record ID for deterministic ordering.
 
 ## Fee ledger and communication
 
@@ -76,4 +82,4 @@ Teachers open QR sessions for their assigned classes on the institute's current 
 
 ## Verification
 
-Vitest and Supertest cover shared rules, identity, authorization, tenant isolation, concurrent writes, and campus access. Playwright runs both portals with the real API, a disposable MongoDB replica set, and Redis. Browser coverage includes the three roles with academic workflows, offline payment receipts, learning and support, transport, library, gallery, and QR scanning. GitHub Actions runs lint, typecheck, Vitest, a production build, and Playwright.
+Vitest and Supertest cover shared rules, identity, authorization, tenant isolation, concurrent writes, and campus access. Playwright runs both portals with the real API, a disposable MongoDB replica set, and Redis. Browser coverage includes the three roles with academic workflows, offline payment receipts, learning and support, transport, library, gallery, and QR scanning. GitHub Actions runs lint, typecheck, Vitest, a production build, and Playwright with disposable S3-compatible storage. Playwright also checks administrator audit access and runs axe and keyboard checks on representative screens. The [k6 profiles](../load/README.md) measure authenticated portal reads.
