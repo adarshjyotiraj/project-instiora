@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { LoadState, PageHeading, Pagination } from "./academic-ui";
 import { errorMessage } from "./auth-api";
-import { Button, ErrorNotice, linkClass } from "./controls";
+import { Button, ErrorNotice, linkClass, StatusChip } from "./controls";
 import { SupportDirectory, SupportTime, ThreadBody, ThreadForm, ThreadReplies, supportRequest, useSupportMutation, useSupportQuery } from "./support-ui";
 import type { PortalPageProps } from "./workspace";
 
@@ -37,7 +37,7 @@ function Received({ user }: { user: AuthUser }) {
                   </div>
                   {!readAt && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="academic-tag">Unread</span>
+                      <StatusChip status="Unread" />
                       <Button variant="outline" aria-label={`Mark ${subject} as read`} disabled={markRead.isPending}
                         onClick={() => markRead.mutate(id)}>Mark as read</Button>
                     </div>

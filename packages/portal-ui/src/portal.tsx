@@ -1,5 +1,6 @@
 import type { AuthUser } from "@instiora/shared";
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LogOut } from "lucide-react";
 import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
@@ -8,22 +9,27 @@ import { ChangePassword, ForgotPassword, portalAllowsUser, ResetPassword, SignIn
 import { LoadState, PageHeading } from "./academic-ui";
 import { useCampusModules } from "./campus-api";
 import { campusAdminPage, collegeContactPage } from "./campus-settings";
-import { Button, ErrorNotice, StatusNotice } from "./controls";
+import { Button, EmptyState, ErrorNotice } from "./controls";
+import { PortalFrame, PortalSplash } from "./entry";
 import { galleryPage } from "./gallery";
 import { getIdentityOptions, identityOptionsKey } from "./identity-api";
 import { learningPage } from "./learning-pages";
 import { libraryPage } from "./library";
 import { notificationsPage } from "./notification-pages";
+import { ToastProvider, TooltipProvider } from "./primitives";
 import { ProfilePage } from "./profile";
 import { qrAttendancePage } from "./qr-attendance";
 import { studentPages } from "./student";
 import { helpDeskPage, inboxPage } from "./support-pages";
 import { transportPage } from "./transport-pages";
-import { BrandMark, PortalSplash, PortalWorkspace, type PortalPage, type PortalPageProps } from "./workspace";
+import { PortalWorkspace, type PortalPage, type PortalPageProps } from "./workspace";
 
 export { academicDownload, academicRequest, apiRequest, ApiError, errorMessage } from "./auth-api";
 export type { ApiRequestOptions } from "./auth-api";
-export { Button, ErrorNotice, InputField, StatusNotice } from "./controls";
+export { Button, Card, EmptyState, ErrorNotice, InputField, Metric, SelectField, StatusChip, StatusNotice, TextAreaField } from "./controls";
+export type { SelectOption } from "./controls";
+export { Avatar, PillTabs, PortalDialog, PortalToast, PortalTooltip, ProgressBar, ToastProvider, TooltipProvider } from "./primitives";
+export { TablePage } from "./table";
 export { FeeDownload, FeeInstallments, FeePayments, FeeTotalsView, feeKey, feeMethodLabels, feeMoney, feeRequest } from "./fee-ui";
 export { getIdentityOptions, identityOptionsKey, identityRequest, methodLabels } from "./identity-api";
 export type { IdentityOptions, LinkedMethod, LinkedMethods } from "./identity-api";
@@ -66,41 +72,6 @@ function useInviteCode() {
   return { code, setCode, fromLink, clear };
 }
 
-function PortalFrame({
-  name,
-  portal,
-  children,
-}: {
-  name: string;
-  portal: Portal;
-  children: ReactNode;
-}) {
-  const heading = portal === "student" ? "Student portal" : "Staff portal";
-
-  useEffect(() => {
-    document.title = `${heading} | ${name}`;
-  }, [name, heading]);
-
-  return (
-    <main className="portal-frame" data-portal={portal}>
-      <header className="portal-brand">
-        <div className="portal-brand-inner">
-          <div className="flex items-center gap-3 text-lg font-semibold tracking-tight">
-            <BrandMark />
-            <span>{name}</span>
-          </div>
-          <h1 className="max-w-[12ch] text-balance text-4xl font-semibold tracking-[-0.055em] sm:text-5xl lg:text-7xl">
-            {heading}
-          </h1>
-        </div>
-      </header>
-      <section aria-label="Account access" className="portal-content">
-        <div className="grid w-full max-w-[26rem] gap-6">{children}</div>
-      </section>
-    </main>
-  );
-}
-
 type AuthenticatedPortalProps = PortalPageProps & {
   portal: Portal;
   pages: readonly PortalPage[];
@@ -129,10 +100,9 @@ function AuthenticatedWorkspace({ portal, pages, user, instituteName, signOut, o
     inboxPage, notificationsPage, helpDeskPage,
   ];
   const allowedPages = availablePages.filter(({ roles }) => !roles || roles.includes(user.role));
-  const menuPages = allowedPages.filter(({ module }) => !module || modules.data?.[module] !== false);
 
   return (
-    <PortalWorkspace portal={portal} name={instituteName} user={user} pages={menuPages} signOut={signOut}>
+    <PortalWorkspace portal={portal} name={instituteName} user={user} pages={allowedPages} modules={modules.data} signOut={signOut}>
         <Routes>
           {allowedPages.map(({ path, Component, label, module }) => path ? (
             <Route key={path} path={path} element={module && (
@@ -142,7 +112,7 @@ function AuthenticatedWorkspace({ portal, pages, user, instituteName, signOut, o
                 <PageHeading title={label} />
                 <LoadState busy={modules.isPending} error={modules.error}
                   onRetry={() => void modules.refetch()} label="campus availability" />
-                {modules.data?.[module] === false && <StatusNotice>This module is unavailable.</StatusNotice>}
+                {modules.data?.[module] === false && <EmptyState>This module is unavailable.</EmptyState>}
               </div>
             ) : <Component user={user} instituteName={instituteName} />} />
           ) : (
@@ -212,8 +182,9 @@ function PortalRoutes({ portal, pages }: { portal: Portal; pages: readonly Porta
       {logout.isError && (
         <ErrorNotice>{errorMessage(logout.error, "Sign-out failed. Try again.")}</ErrorNotice>
       )}
-      <Button variant="outline" disabled={logout.isPending} onClick={() => logout.mutate()}>
-        {logout.isPending ? "Signing out…" : "Sign out"}
+      <Button variant="outline" title="Sign out" disabled={logout.isPending} onClick={() => logout.mutate()}>
+        <LogOut className="size-5" aria-hidden="true" />
+        <span>{logout.isPending ? "Signing out…" : "Sign out"}</span>
       </Button>
     </>
   );
@@ -221,9 +192,7 @@ function PortalRoutes({ portal, pages }: { portal: Portal; pages: readonly Porta
   let home: ReactNode;
   let workspace: ReactNode;
   if (session.isPending || (allowedUser && !allowedUser.mustChangePassword && options.isPending)) {
-    workspace = portal === "student" ? (
-      <PortalSplash name={name} sessionReady={!session.isPending} methodsReady={!options.isPending} />
-    ) : <PortalFrame name={name} portal={portal}><StatusNotice>Checking your session…</StatusNotice></PortalFrame>;
+    workspace = <PortalSplash name={name} portal={portal} sessionReady={!session.isPending} methodsReady={!options.isPending} />;
   } else if (session.isError) {
     home = (
       <>
@@ -288,7 +257,11 @@ export function PortalApp({ portal, basename, pages = portal === "student" ? stu
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter basename={basename}>
-        <PortalRoutes portal={portal} pages={pages} />
+        <TooltipProvider>
+          <ToastProvider>
+            <PortalRoutes portal={portal} pages={pages} />
+          </ToastProvider>
+        </TooltipProvider>
       </BrowserRouter>
     </QueryClientProvider>
   );

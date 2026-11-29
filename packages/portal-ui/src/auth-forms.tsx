@@ -9,6 +9,7 @@ import {
   type OidcProviderName,
 } from "@instiora/shared";
 import { useMutation, type UseQueryResult } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, Ticket } from "lucide-react";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation } from "react-router-dom";
@@ -20,7 +21,7 @@ import { methodLabels, startProvider, type IdentityOptions } from "./identity-ap
 const formClass = "grid gap-4";
 
 export function PanelTitle({ children }: { children: string }) {
-  return <h2 className="text-3xl font-semibold tracking-tight text-foreground">{children}</h2>;
+  return <h2 className="portal-panel-title">{children}</h2>;
 }
 
 export function portalAllowsUser(portal: Portal, user: AuthUser) {
@@ -79,11 +80,15 @@ export function SignIn({
   const available = checking || options.isError ? undefined : options.data;
   const providers = oidcProviderNames.filter((provider) => available?.[`${provider}Enabled`]);
   const busy = mutation.isPending || providerStart.isPending;
+  const showPassword = available?.passwordLoginEnabled && !onReturnToPortal;
 
   return (
     <>
-      <PanelTitle>Sign in</PanelTitle>
-      {checking && <StatusNotice>Checking sign-in availability…</StatusNotice>}
+      <header className="portal-login-heading">
+        <PanelTitle>Sign in</PanelTitle>
+        <p className="portal-login-note">{portal === "student" ? "A new day to learn something great." : "Sign in to manage your college day."}</p>
+      </header>
+      {checking && <StatusNotice loading>Checking sign-in availability…</StatusNotice>}
       {!checking && options.isError && (
         <ErrorNotice>
           <p>Sign-in options could not be loaded.</p>
@@ -99,7 +104,26 @@ export function SignIn({
       )}
       {mutation.isError && <ErrorNotice>{errorMessage(mutation.error, "Sign-in failed. Try again.")}</ErrorNotice>}
       {!mutation.isError && !callback && otherPortalSession && <ErrorNotice>This account cannot access this portal.</ErrorNotice>}
-      {available?.passwordLoginEnabled && !onReturnToPortal && (
+      {providers.length > 0 && (
+        <div className="portal-providers">
+          <div id={inviteField} hidden={!showInvite}>
+            {showInvite && <InputField label="Invite code" name="inviteCode" value={invite.code} onChange={(event) => {
+              setEnterInvite(true);
+              invite.setCode(event.target.value);
+            }} placeholder="Optional" autoFocus={enterInvite} autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy} />}
+          </div>
+          {providers.map((provider) => (
+            <Button key={provider} variant="outline" className="portal-provider" disabled={busy} onClick={() => providerStart.mutate(provider)}>
+              <span className="portal-provider-logo" data-provider={provider} aria-hidden="true" />
+              {providerStart.isPending && providerStart.variables === provider
+                ? `Opening ${methodLabels[provider]}…`
+                : `Continue with ${methodLabels[provider]}`}
+            </Button>
+          ))}
+        </div>
+      )}
+      {showPassword && providers.length > 0 && <p className="portal-method-divider">or</p>}
+      {showPassword && (
         <form className={formClass} noValidate onSubmit={form.handleSubmit((values) => {
           if (!busy) mutation.mutate(values);
         })}>
@@ -122,30 +146,15 @@ export function SignIn({
             error={errors.password?.message}
             required
           />
-          <Button type="submit" disabled={busy}>{mutation.isPending ? "Signing in…" : "Sign in"}</Button>
+          <Button className="portal-sign-in" type="submit" disabled={busy}>
+            {mutation.isPending ? "Signing in…" : "Sign in"}<ArrowRight aria-hidden="true" />
+          </Button>
           <Link to="/forgot-password" className={linkClass}>Forgot password?</Link>
         </form>
       )}
-      {providers.length > 0 && (
-        <div className={formClass}>
-          {!showInvite && (
-            <button className={linkClass} type="button" aria-expanded={showInvite} aria-controls={inviteField}
-              onClick={() => setEnterInvite(true)}>I have an invite</button>
-          )}
-          <div id={inviteField} hidden={!showInvite}>
-            {showInvite && <InputField label="Invite code" name="inviteCode" value={invite.code} onChange={(event) => {
-              setEnterInvite(true);
-              invite.setCode(event.target.value);
-            }} placeholder="Optional" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={busy} />}
-          </div>
-          {providers.map((provider) => (
-            <Button key={provider} variant="outline" disabled={busy} onClick={() => providerStart.mutate(provider)}>
-              {providerStart.isPending && providerStart.variables === provider
-                ? `Opening ${methodLabels[provider]}…`
-                : `Continue with ${methodLabels[provider]}`}
-            </Button>
-          ))}
-        </div>
+      {providers.length > 0 && !showInvite && (
+        <button className={`portal-invite-link ${linkClass}`} type="button" aria-expanded={showInvite} aria-controls={inviteField}
+          onClick={() => setEnterInvite(true)}><Ticket aria-hidden="true" />I have an invite</button>
       )}
       {onReturnToPortal && <Button variant="outline" disabled={busy} onClick={onReturnToPortal}>Return to portal</Button>}
     </>
@@ -251,7 +260,7 @@ export function ForgotPassword() {
           </Button>
         </form>
       )}
-      <Link to="/" className={linkClass}>Back to sign in</Link>
+      <Link to="/" className={`portal-back-link ${linkClass}`}><ArrowLeft aria-hidden="true" />Back to sign in</Link>
     </>
   );
 }
@@ -300,7 +309,7 @@ function ResetPasswordForm({ token, onReset }: { token: string; onReset: () => P
           </Button>
         </form>
       )}
-      <Link to="/" className={linkClass}>Back to sign in</Link>
+      <Link to="/" className={`portal-back-link ${linkClass}`}><ArrowLeft aria-hidden="true" />Back to sign in</Link>
     </>
   );
 }

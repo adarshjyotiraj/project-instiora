@@ -1,243 +1,121 @@
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/manrope";
+@import "./tokens.css";
+@import "./entry.css";
+@import "./workspace.css";
+@import "./overlays.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  :root {
-    color-scheme: light;
-    --background: 42 38% 98%;
-    --foreground: 170 30% 11%;
-    --card: 0 0% 100%;
-    --primary: 165 56% 23%;
-    --primary-foreground: 0 0% 100%;
-    --muted: 153 20% 94%;
-    --muted-foreground: 166 15% 33%;
-    --border: 156 13% 77%;
-    --ring: 164 52% 28%;
-    --destructive: 358 61% 38%;
+  body {
+    @apply m-0 bg-background font-sans text-sm text-foreground antialiased;
   }
 
-  body {
-    @apply m-0 bg-background font-sans text-foreground antialiased;
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+
+  input, select, textarea, progress {
+    accent-color: hsl(var(--primary));
+  }
+
+  ::selection {
+    color: hsl(var(--foreground));
+    background: hsl(var(--active));
+  }
+
+  body:has(.portal-drawer[open]) {
+    overflow: hidden;
   }
 }
 
 @layer components {
-  .portal-frame {
-    min-height: 100vh;
-    min-height: 100svh;
+  .portal-wordmark {
+    @apply inline-flex shrink-0 items-center gap-2.5 text-2xl font-extrabold;
+    letter-spacing: -.065em;
   }
 
-  [data-portal="staff"] {
-    --background: 218 30% 98%;
-    --foreground: 219 48% 14%;
-    --primary: 225 57% 36%;
-    --muted: 219 27% 94%;
-    --muted-foreground: 220 17% 36%;
-    --border: 218 22% 78%;
-    --ring: 225 55% 47%;
-  }
-
-  .portal-brand {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    color: #f7f8ed;
-    background:
-      radial-gradient(ellipse at 92% 115%, #2d6553 0%, transparent 60%),
-      #12372e;
-  }
-
-  [data-portal="staff"] .portal-brand {
-    color: #f2f5ff;
-    background:
-      radial-gradient(ellipse at 92% 115%, #354f92 0%, transparent 60%),
-      #19294e;
-  }
-
-  .portal-brand::before {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    content: "";
-    background-image:
-      linear-gradient(to right, rgb(255 255 255 / 9%) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(255 255 255 / 9%) 1px, transparent 1px);
-    background-size: 3rem 3rem;
-    mask-image: linear-gradient(120deg, transparent 44%, black);
-  }
-
-  .portal-brand-inner {
-    display: grid;
-    gap: clamp(1.5rem, 5vh, 3rem);
-    padding: clamp(1.5rem, 5vw, 5.5rem);
-  }
-
-  .portal-content {
-    display: grid;
-    place-items: center;
-    padding: clamp(1.5rem, 5vw, 5.5rem);
-    padding-bottom: max(2.5rem, env(safe-area-inset-bottom));
-    background-color: hsl(var(--background));
+  .portal-mark, .portal-icon-tile {
+    @apply inline-grid size-10 shrink-0 place-items-center rounded-control;
   }
 
   .portal-mark {
-    @apply grid size-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground;
+    @apply bg-primary text-primary-foreground;
   }
 
-  .portal-brand .portal-mark,
-  .portal-splash .portal-mark {
-    @apply border border-white/25 bg-white/10 text-white;
+  .portal-icon-tile {
+    @apply bg-tile text-primary;
   }
 
-  .portal-splash {
-    display: grid;
-    min-height: 100vh;
-    min-height: 100svh;
-    place-items: center;
-    padding: 1.5rem;
-    color: #f7f8ed;
-    background: radial-gradient(ellipse at 85% 115%, #2d6553, transparent 63%), #12372e;
+  .portal-mark svg, .portal-icon-tile svg, .portal-nav-link svg, .portal-icon-button svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    stroke-width: 1.75;
   }
 
-  .portal-splash-inner {
-    @apply grid w-full max-w-sm gap-4;
+  .portal-eyebrow {
+    @apply text-eyebrow font-bold uppercase text-primary-pressed;
+    letter-spacing: var(--tracking-label);
   }
 
-  .portal-splash-art {
-    @apply relative mx-auto grid size-44 place-items-center;
+  .portal-button {
+    transition: background-color var(--transition), border-color var(--transition), box-shadow var(--transition), transform var(--transition);
   }
 
-  .portal-splash-orbit {
-    @apply absolute inset-4 rounded-full border border-white/20;
-    animation: portal-orbit 14s linear infinite;
+  .portal-button:active:enabled, .portal-icon-button:active {
+    transform: translateY(1px);
   }
 
-  .portal-splash-orbit span {
-    @apply absolute grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white/30 text-white;
-    background: #245344;
+  .portal-button:disabled {
+    @apply cursor-not-allowed opacity-60;
   }
 
-  .portal-splash-orbit span:nth-child(1) { top: 0; left: 50%; }
-  .portal-splash-orbit span:nth-child(2) { top: 50%; left: 100%; }
-  .portal-splash-orbit span:nth-child(3) { top: 100%; left: 50%; }
-  .portal-splash-orbit span:nth-child(4) { top: 50%; left: 0; }
-
-  .portal-splash-orbit svg {
-    animation: portal-orbit 14s linear infinite reverse;
+  .portal-notice {
+    @apply grid min-w-0 items-start gap-x-3 rounded-control border p-4 text-sm;
+    grid-template-columns: auto minmax(0, 1fr);
+    overflow-wrap: anywhere;
   }
 
-  @keyframes portal-orbit {
-    to { transform: rotate(1turn); }
+  .portal-notice > svg { @apply size-5; }
+  .portal-error { @apply border-destructive/25 bg-danger-soft text-destructive; }
+  .portal-status { @apply border-info/20 bg-info-soft text-info; }
+
+  .portal-empty {
+    @apply flex min-w-0 items-center gap-4 rounded-card border border-border bg-card p-4 text-sm text-muted-foreground;
   }
 
-  .portal-splash .portal-mark {
-    @apply size-16 rounded-2xl;
-  }
-
-  .portal-progress,
-  .attendance-progress {
-    @apply block w-full overflow-hidden rounded-full;
-    appearance: none;
-  }
-
-  .portal-progress {
-    height: 0.375rem;
-    background: rgb(255 255 255 / 20%);
-    color: #baf2cb;
-  }
-
-  .portal-splash-features {
-    @apply flex flex-wrap justify-center gap-2 text-xs font-medium;
-  }
-
-  .portal-splash-features li {
-    @apply rounded-full border border-white/25 bg-white/10 px-3 py-1.5;
-  }
-
-  .portal-progress-line {
-    @apply mt-4 flex items-center gap-3 text-sm font-semibold tabular-nums;
-  }
-
-  .portal-progress-line span {
-    @apply min-w-10 text-right;
-  }
-
-  .portal-progress::-webkit-progress-bar {
-    background: rgb(255 255 255 / 20%);
-  }
-
-  .portal-progress::-webkit-progress-value {
-    background: #baf2cb;
-  }
-
-  .portal-progress::-moz-progress-bar {
-    background: #baf2cb;
-  }
-
-  .portal-pending-dot {
-    @apply size-4 rounded-full border border-white/60;
-    animation: portal-pulse 1s ease-in-out infinite alternate;
+  .portal-status[data-loading] > div::after {
+    content: "";
+    @apply mt-2 block h-1.5 w-24 max-w-full rounded-full bg-info/20;
+    animation: portal-pulse 1.2s ease-in-out infinite alternate;
   }
 
   @keyframes portal-pulse {
-    from { opacity: 0.5; }
+    from { opacity: .5; }
     to { opacity: 1; }
   }
 
-  .portal-workspace {
-    @apply min-h-screen bg-background text-foreground;
-    min-height: 100svh;
+  .portal-progress {
+    @apply block h-1.5 w-full appearance-none overflow-hidden rounded-full;
+    --progress-fill: hsl(var(--primary));
+    --progress-track: hsl(var(--muted));
+    background: var(--progress-track);
+    color: var(--progress-fill);
   }
-
-  .portal-skip {
-    @apply fixed left-4 top-4 z-20 -translate-y-24 rounded-md bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground focus:translate-y-0;
+  .portal-progress[data-tone="low"] {
+    --progress-fill: hsl(var(--attendance-low));
+    --progress-track: hsl(var(--attendance-low-track));
   }
-
-  .portal-sidebar {
-    @apply grid min-w-0 gap-2.5 border-b border-border bg-card px-4 pb-2 pt-4;
+  .portal-progress[data-tone="inverse"] {
+    --progress-fill: hsl(var(--card));
+    --progress-track: hsl(var(--card) / .25);
   }
-
-  .portal-identity,
-  .portal-account {
-    @apply flex min-w-0 items-center gap-3;
-  }
-
-  .portal-nav {
-    @apply flex min-w-0 gap-1 overflow-x-auto pb-2;
-  }
-
-  .portal-nav-link {
-    @apply flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring;
-    transition: background-color 150ms, color 150ms;
-  }
-
-  .portal-nav-link svg {
-    @apply shrink-0;
-  }
-
-  .portal-nav-link[aria-current="page"] {
-    @apply bg-primary/10 text-primary;
-  }
-
-  .portal-account-actions {
-    @apply order-first flex min-w-0 justify-between gap-3 border-b border-border pb-2.5;
-  }
-
-  .portal-avatar {
-    @apply grid size-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold text-primary;
-  }
-
-  .portal-sign-out {
-    @apply grid shrink-0 gap-2 self-center;
-    max-width: 12rem;
-  }
-
-  .portal-main {
-    @apply mx-auto min-w-0 w-full max-w-[90rem] p-4 outline-none sm:p-6 xl:p-9;
-  }
+  .portal-progress::-webkit-progress-bar { background: var(--progress-track); }
+  .portal-progress::-webkit-progress-value { background: var(--progress-fill); }
+  .portal-progress::-moz-progress-bar { background: var(--progress-fill); }
 
   .academic-page {
     @apply grid min-w-0 items-start gap-5 sm:gap-6;
@@ -248,7 +126,7 @@
   }
 
   .academic-page-heading h1 {
-    @apply text-3xl font-semibold tracking-tight sm:text-4xl;
+    @apply text-3xl font-bold tracking-tight;
   }
 
   .academic-page-heading p,
@@ -260,12 +138,11 @@
     @apply grid min-w-0 items-start gap-5 xl:grid-cols-2 xl:gap-6;
   }
 
-  .academic-card {
-    @apply grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4 sm:gap-5 sm:p-6;
-  }
+  .portal-card, .academic-card { @apply min-w-0 rounded-card border border-border bg-card shadow-card; }
+  .academic-card { @apply grid gap-4 p-4 sm:gap-5 sm:p-6; }
 
   .academic-card h2 {
-    @apply break-words text-xl font-semibold tracking-tight;
+    @apply break-words text-xl font-bold tracking-tight;
   }
 
   .academic-card-heading {
@@ -273,7 +150,7 @@
   }
 
   .academic-section-icon {
-    @apply grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary;
+    @apply grid size-10 shrink-0 place-items-center rounded-control bg-tile text-primary;
   }
 
   .academic-filter {
@@ -285,12 +162,26 @@
   }
 
   .academic-input {
-    @apply min-h-12 w-full rounded-md border border-border bg-card px-3.5 py-2 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:bg-muted;
+    @apply min-h-12 min-w-0 w-full rounded-control border border-control bg-card px-4 py-2 text-base text-foreground disabled:cursor-not-allowed disabled:bg-muted;
+    transition: border-color var(--transition), box-shadow var(--transition);
   }
 
-  .academic-input[aria-invalid="true"] {
-    @apply border-destructive;
+  .academic-input::placeholder { @apply text-muted-foreground; opacity: 1; }
+  .academic-input[type="file"] { @apply cursor-pointer border-dashed p-2 text-sm disabled:cursor-not-allowed; }
+  .academic-input::file-selector-button {
+    @apply mr-3 rounded-control border-0 bg-tile px-3 py-1.5 font-semibold text-primary-pressed;
+    font-family: inherit;
+    cursor: inherit;
   }
+  .academic-input[type="file"]:hover:enabled::file-selector-button { @apply bg-active; }
+  .academic-input:hover:enabled { border-color: hsl(var(--primary)); }
+  .academic-input:focus {
+    border-color: hsl(var(--ring));
+    box-shadow: var(--shadow-focus);
+    outline: 1px solid hsl(var(--ring));
+    outline-offset: 0;
+  }
+  .academic-input[aria-invalid="true"] { @apply border-destructive; }
 
   .academic-pagination {
     @apply flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums text-muted-foreground;
@@ -305,7 +196,7 @@
   }
 
   .academic-warning {
-    @apply flex items-center gap-2 rounded-lg border border-amber-300/70 bg-amber-50 px-3 py-2.5 text-sm font-medium text-amber-900;
+    @apply flex items-center gap-2 rounded-lg border border-warning/25 bg-warning-soft px-3 py-2.5 text-sm font-medium text-warning;
   }
 
   .academic-warning svg {
@@ -335,23 +226,23 @@
   }
 
   .academic-tag {
-    @apply inline-flex w-fit shrink-0 items-center rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground;
+    @apply inline-flex w-fit max-w-full items-center rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground;
   }
 
-  .academic-tag[data-status="Present"] {
-    @apply bg-emerald-100 text-emerald-950;
+  .academic-tag:is([data-status="Present" i], [data-status="Paid" i], [data-status="Approved" i], [data-status="Resolved" i]) {
+    @apply bg-success-soft text-success;
   }
 
-  .academic-tag[data-status="Absent"] {
-    @apply bg-red-100 text-red-900;
+  .academic-tag:is([data-status="Absent" i], [data-status="Overdue" i], [data-status="Rejected" i]) {
+    @apply bg-danger-soft text-destructive;
   }
 
-  .academic-tag[data-status="NotMarked"] {
-    @apply bg-amber-100 text-amber-950;
+  .academic-tag:is([data-status="Due" i], [data-status="Pending" i], [data-status="Open" i], [data-status="In progress" i]) {
+    @apply bg-warning-soft text-warning;
   }
 
-  .academic-tag[data-status="NoLecture"] {
-    @apply bg-slate-100 text-slate-700;
+  .academic-tag[data-status="Unread" i] {
+    @apply bg-info-soft text-info;
   }
 
   .academic-date-controls {
@@ -375,7 +266,8 @@
   }
 
   .academic-table-scroll {
-    @apply overflow-x-auto rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+    @apply min-w-0 overflow-auto rounded-control border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+    max-height: 70vh;
   }
 
   .academic-table {
@@ -388,14 +280,14 @@
   }
 
   .academic-table thead {
-    @apply bg-muted text-muted-foreground;
+    @apply sticky top-0 z-[1] bg-muted text-muted-foreground;
   }
 
   .academic-table tbody th {
     @apply font-semibold;
   }
 
-  .academic-table td span {
+  .academic-table td > span:not(.academic-tag) {
     @apply block text-xs text-muted-foreground;
   }
 
@@ -420,20 +312,19 @@
   }
 
   .student-hero {
-    @apply flex flex-wrap items-start justify-between gap-5 rounded-2xl p-5 text-white sm:p-8;
-    background: radial-gradient(ellipse at 93% 139%, #40866c, transparent 66%), #153c32;
+    @apply flex flex-wrap items-start justify-between gap-5 rounded-card bg-hero p-5 text-foreground sm:p-8;
   }
 
   .student-hero h1 {
-    @apply text-4xl font-semibold tracking-tight sm:text-5xl;
+    @apply text-3xl font-bold tracking-tight;
   }
 
   .student-hero p {
-    @apply mt-3 text-base text-white/85 sm:text-lg;
+    @apply mt-3 text-base text-muted-foreground;
   }
 
   .student-hero > span {
-    @apply inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm font-medium;
+    @apply inline-flex items-center gap-2 rounded-control border border-primary/20 bg-card/60 px-3 py-2 text-sm font-medium;
   }
 
   .student-hero > span svg {
@@ -486,29 +377,6 @@
     @apply text-4xl font-semibold tabular-nums tracking-tight text-foreground;
   }
 
-  .attendance-progress {
-    --attendance-fill: hsl(var(--primary));
-    height: 0.375rem;
-    background: hsl(var(--muted));
-    color: var(--attendance-fill);
-  }
-
-  .attendance-progress[data-low="true"] {
-    --attendance-fill: hsl(var(--destructive));
-  }
-
-  .attendance-progress::-webkit-progress-bar {
-    background: hsl(var(--muted));
-  }
-
-  .attendance-progress::-webkit-progress-value {
-    background: var(--attendance-fill);
-  }
-
-  .attendance-progress::-moz-progress-bar {
-    background: var(--attendance-fill);
-  }
-
   .attendance-counts {
     @apply grid min-w-0 grid-cols-3 gap-1.5 sm:gap-2;
   }
@@ -553,69 +421,29 @@
     }
   }
 
-  @media (min-width: 960px) {
-    .portal-workspace {
-      display: grid;
-      grid-template-columns: 15rem minmax(0, 1fr);
-      align-items: start;
-    }
-
-    .portal-sidebar {
-      position: sticky;
-      top: 0;
-      display: flex;
-      max-height: 100svh;
-      min-height: 100svh;
-      flex-direction: column;
-      gap: 1.625rem;
-      overflow-y: auto;
-      border-right-width: 1px;
-      border-bottom-width: 0;
-      padding: 1.5rem 1rem 1rem;
-    }
-
-    .portal-nav {
-      @apply grid gap-1 overflow-visible p-0;
-    }
-
-    .portal-nav-link {
-      @apply whitespace-normal;
-    }
-
-    .portal-account-actions {
-      @apply order-none mt-auto grid gap-3 border-b-0 border-t pt-4;
-    }
-
-    .portal-sign-out {
-      @apply w-full max-w-none;
-    }
+  .academic-table thead th {
+    @apply text-eyebrow font-bold uppercase;
+    letter-spacing: var(--tracking-label);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .portal-pending-dot,
-    .portal-splash-orbit,
-    .portal-splash-orbit svg {
-      animation: none;
-    }
+  .academic-table tbody tr:hover { @apply bg-sidebar; }
 
-    .portal-nav-link {
-      transition: none;
-    }
+  @media (hover: hover) {
+    .academic-card:has(a, button) { transition: transform var(--transition), box-shadow var(--transition); }
+    .academic-card:has(a, button):hover { transform: translateY(-2px); }
   }
 
-  @media (min-width: 768px) {
-    .portal-frame {
-      display: grid;
-      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    }
-
-    .portal-brand {
-      display: grid;
-      align-items: start;
-    }
-
-    .portal-brand-inner {
-      gap: clamp(4rem, 17vh, 13rem);
-    }
+  @media (forced-colors: active) {
+    .academic-input:focus { outline: 2px solid Highlight; }
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+  .academic-card:has(a, button):hover, .portal-button:active:enabled, .portal-icon-button:active { transform: none; }
 }

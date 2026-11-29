@@ -39,7 +39,7 @@ export function LoadState({ busy, error, onRetry, label }: {
   onRetry: () => void;
   label: string;
 }) {
-  if (busy) return <StatusNotice>Loading {label}…</StatusNotice>;
+  if (busy) return <StatusNotice loading>Loading {label}…</StatusNotice>;
   if (!error) return null;
   return (
     <ErrorNotice>

@@ -3,7 +3,7 @@ import { useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { LoadState, PageHeading, Pagination } from "./academic-ui";
 import { ApiError, errorMessage } from "./auth-api";
-import { Button, ErrorNotice, linkClass } from "./controls";
+import { Button, ErrorNotice, linkClass, StatusChip } from "./controls";
 import { SupportDirectory, SupportTime, ThreadBody, ThreadForm, ThreadReplies, supportRequest, useSupportMutation, useSupportQuery } from "./support-ui";
 import type { PortalPageProps } from "./workspace";
 
@@ -42,7 +42,7 @@ function GrievanceList({ user }: { user: AuthUser }) {
                 <li className="grid gap-1 py-3" key={id}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link className={`${linkClass} break-words`} to={`/help-desk?ticket=${id}`}>{subject}</Link>
-                    <span className="academic-tag">{statusNames[status]}</span>
+                    <StatusChip status={statusNames[status]} />
                   </div>
                   <p className="break-words text-sm text-muted-foreground">
                     {user.role !== "student" && <span>{student.displayName} · </span>}
@@ -124,7 +124,7 @@ function GrievanceThread({ user, id }: { user: AuthUser; id: string }) {
           <article className="academic-card grid gap-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h2 className="break-words text-xl font-semibold">{result.grievance.subject}</h2>
-              <span className="academic-tag">{statusNames[result.grievance.status]}</span>
+              <StatusChip status={statusNames[result.grievance.status]} />
             </div>
             <p className="break-words text-sm text-muted-foreground">Submitted by {result.grievance.student.displayName}</p>
             <p className="break-words text-sm text-muted-foreground">

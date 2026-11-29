@@ -12,9 +12,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   formatDate, LoadState, PageHeading, Pagination, TermFilter, useAcademicQuery, useTermPage,
 } from "./academic-ui";
-import { Button, InputField, linkClass } from "./controls";
+import { Button, InputField, linkClass, StatusChip } from "./controls";
 import { CampusCalendarPage, CampusNoticesPage, CampusSyllabusPage, StudentLeavePage, useCommunicationQuery } from "./communication-pages";
 import { StudentFeesPage } from "./fee-ui";
+import { ProgressBar } from "./primitives";
 import type { PortalPage, PortalPageProps } from "./workspace";
 
 const percentFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
@@ -38,12 +39,11 @@ function AttendanceCounts({ counts }: { counts: AcademicAttendanceCounts }) {
 
 function AttendanceProgress({ percentage, label }: { percentage: number | null; label: string }) {
   return (
-    <progress
-      className="attendance-progress"
-      data-low={isBelowAttendanceThreshold(percentage)}
+    <ProgressBar
+      tone={isBelowAttendanceThreshold(percentage) ? "low" : "primary"}
       value={percentage ?? 0}
       max={100}
-      aria-label={label}
+      label={label}
       aria-valuetext={percentage === null ? "No recorded attendance" : percentageText(percentage)}
     />
   );
@@ -107,7 +107,7 @@ function ClassItem({ slot, status }: { slot: AcademicSlot; status?: AcademicDayS
           {slot.room && <span><MapPin size={14} aria-hidden="true" />{slot.room}</span>}
         </div>
       </div>
-      {status && <span className="academic-tag" data-status={status}>{statusLabels[status]}</span>}
+      {status && <StatusChip status={statusLabels[status]} />}
     </li>
   );
 }
@@ -229,7 +229,7 @@ function AttendancePage({ user }: PortalPageProps) {
           <section className="academic-card" aria-labelledby="attendance-subjects-heading">
             <div className="academic-card-heading">
               <div><h2 id="attendance-subjects-heading">Subject attendance</h2><p>Lowest regular attendance first</p></div>
-              {data.belowThreshold > 0 && <span className="academic-tag" data-status="Absent">{data.belowThreshold} below {ATTENDANCE_THRESHOLD}%</span>}
+              {data.belowThreshold > 0 && <StatusChip status="Absent">{data.belowThreshold} below {ATTENDANCE_THRESHOLD}%</StatusChip>}
             </div>
             {data.subjects.items.length ? (
               <ul className="attendance-subjects">

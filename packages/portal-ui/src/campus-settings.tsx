@@ -21,7 +21,7 @@ const serviceKey = (user: AuthUser) => ["campus", user.id, "services"] as const;
 const directoryKey = (user: AuthUser) => ["campus", user.id, "directory"] as const;
 type DirectoryResponse = { name: string; directory: InstituteDirectory };
 
-function useDirectory(user: AuthUser) {
+export function useDirectory(user: AuthUser) {
   return useQuery({
     queryKey: directoryKey(user),
     queryFn: ({ signal }) => campusRequest<DirectoryResponse>(user, "directory", { signal }),
@@ -244,7 +244,7 @@ export function ProfileCollegeSupport({ user }: { user: AuthUser }) {
   const query = useDirectory(user);
   return (
     <section className="academic-card" aria-labelledby="profile-college-support">
-      <h2 id="profile-college-support">Help and support</h2>
+      <h2 id="profile-college-support" tabIndex={-1}>Help and support</h2>
       <LoadState busy={query.isPending} error={query.error} onRetry={() => void query.refetch()} label="college support" />
       {query.data && <SupportDetails directory={query.data.directory} />}
       <Link className={linkClass} to={`/${collegeContactPage.path}`}>Open college contact details</Link>

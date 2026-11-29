@@ -1,0 +1,201 @@
+@layer components {
+  .portal-workspace {
+    @apply grid min-w-0 items-start bg-background text-foreground;
+    min-height: 100svh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .portal-skip {
+    @apply fixed left-4 top-4 z-50 -translate-y-24 rounded-control bg-primary px-4 py-3 text-sm font-bold text-primary-foreground focus:translate-y-0;
+  }
+
+  .portal-rail {
+    @apply sticky top-0 row-span-2 min-w-0 border-r border-border bg-sidebar;
+  }
+
+  .portal-sidebar {
+    @apply flex min-w-0 flex-col items-stretch gap-4 bg-sidebar p-4;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .portal-sidebar-brand, .portal-identity, .portal-account {
+    @apply flex min-w-0 items-center gap-3;
+  }
+
+  .portal-sidebar-brand { @apply shrink-0 justify-between px-2 py-2; }
+  .portal-identity { @apply shrink-0 rounded-card border border-border bg-card p-3; }
+
+  .portal-identity strong, .portal-account-name strong { @apply block break-words text-sm font-bold; }
+  .portal-identity > div > span, .portal-account-name > span { @apply block break-words text-xs text-muted-foreground; }
+
+  .portal-nav {
+    @apply grid flex-1 content-start gap-1;
+    min-height: 4rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: .25rem;
+    margin-inline: -.25rem;
+  }
+
+  .portal-nav, .portal-sidebar, .portal-account-panel {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--control) / .55) transparent;
+  }
+
+  .portal-nav .portal-eyebrow { @apply px-3 pb-1 text-muted-foreground; }
+  .portal-nav-link + .portal-eyebrow { @apply mt-4; }
+  .portal-nav-link {
+    @apply relative flex min-h-11 items-center gap-3 rounded-control px-3 py-2 text-sm font-semibold text-muted-foreground;
+    transition: color var(--transition), background-color var(--transition);
+  }
+
+  .portal-nav-link svg, .portal-icon-button svg, .portal-shortcut svg, .portal-account-panel nav svg {
+    @apply size-5 shrink-0;
+    stroke-width: 1.75;
+  }
+
+  .portal-nav-link:hover, .portal-shortcut:hover, .portal-icon-button:hover, .portal-account-trigger:hover,
+  .portal-account-panel a:hover, .portal-account-support summary:hover {
+    @apply bg-tile text-primary-pressed;
+  }
+
+  .portal-nav-link:active, .portal-nav-link[aria-current="page"], .portal-shortcut:active, .portal-shortcut[aria-current="page"],
+  .portal-icon-button:active, .portal-account-trigger:active, .portal-account-trigger[aria-expanded="true"],
+  .portal-account-panel a:active, .portal-account-support summary:active {
+    @apply bg-active text-primary-pressed;
+  }
+
+  .portal-nav-link[aria-current="page"]::after {
+    content: "";
+    @apply ml-auto size-1.5 shrink-0 rounded-full bg-primary;
+  }
+
+  .portal-help {
+    @apply grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1 rounded-card border border-primary/10 bg-tile px-4 py-3 text-xs text-muted-foreground;
+    transition: border-color var(--transition), background-color var(--transition);
+  }
+  .portal-help > svg:first-child { @apply mb-1.5 size-5 text-primary; }
+  .portal-help strong { @apply col-start-1 text-sm font-bold text-foreground; }
+  .portal-help p { @apply col-start-1; }
+  .portal-help > svg:last-child { @apply col-start-2 row-span-2 row-start-2 size-4 text-primary; }
+  .portal-help:hover, .portal-help:active { @apply border-primary/40 bg-active; }
+
+  .portal-account-actions { @apply flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-3; }
+  .portal-account-actions > .portal-account { @apply flex-1; }
+  .portal-account-name { @apply min-w-0; }
+  .portal-account-name > span { @apply capitalize; }
+  .portal-avatar { @apply grid size-10 shrink-0 place-items-center rounded-full bg-active text-sm font-bold text-primary-pressed; }
+  .portal-sign-out { display: contents; }
+  .portal-sign-out > [role="alert"] { @apply order-last w-full; }
+  .portal-sign-out button { @apply size-11 shrink-0 border-transparent bg-transparent p-0 text-muted-foreground; }
+  .portal-sign-out button:hover:enabled { @apply bg-active text-primary-pressed; }
+  .portal-sign-out button span { @apply sr-only; }
+
+  .portal-topbar { @apply relative z-10 min-w-0 border-b border-border bg-card; }
+  .portal-topbar-inner {
+    @apply mx-auto flex min-h-16 min-w-0 items-center gap-2 px-4 sm:px-6 lg:px-8;
+    max-width: var(--content-width);
+  }
+  .portal-breadcrumb, .portal-date { @apply flex min-w-0 items-center gap-2 text-xs text-muted-foreground; }
+  .portal-breadcrumb { @apply mr-auto; }
+  .portal-breadcrumb strong { @apply truncate font-semibold text-foreground; }
+  .portal-breadcrumb svg { @apply size-3 shrink-0; }
+  .portal-date { @apply shrink-0 rounded-full border border-border bg-sidebar px-3 py-1.5; }
+  .portal-date svg { @apply size-4 text-primary; }
+  .portal-shortcuts { @apply flex shrink-0 items-center; }
+  .portal-shortcut, .portal-icon-button { @apply relative inline-grid size-11 shrink-0 place-items-center rounded-control text-muted-foreground; }
+  .portal-icon-button { @apply border border-border bg-card; }
+  .portal-shortcut, .portal-icon-button, .portal-account-trigger, .portal-account-panel a, .portal-account-support summary {
+    transition: color var(--transition), background-color var(--transition);
+  }
+  .portal-unread-badge {
+    @apply absolute right-0 top-0.5 min-w-5 rounded-full border border-card bg-primary px-1 text-center text-eyebrow font-bold leading-4 text-primary-foreground;
+  }
+
+  .portal-account-menu { @apply relative shrink-0 border-l border-border pl-2; }
+  .portal-account-trigger { @apply flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control p-1 text-left; }
+  .portal-account-trigger .portal-account-name { @apply max-w-36; }
+  .portal-account-trigger .portal-account-name strong { @apply truncate; }
+  .portal-account-chevron { @apply size-4 text-muted-foreground; }
+  .portal-account-trigger[aria-expanded="true"] .portal-account-chevron { transform: rotate(180deg); }
+  .portal-account-panel {
+    @apply absolute right-0 top-full z-20 mt-2 rounded-card border border-border bg-card p-2 shadow-card;
+    width: min(17rem, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 4.75rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .portal-account-panel > .portal-account { @apply gap-2.5 border-b border-border px-2 pb-3 pt-1; }
+  .portal-account-panel nav { @apply grid py-1; }
+  .portal-account-panel a, .portal-account-support summary {
+    @apply flex min-h-11 items-center gap-3 rounded-control px-2.5 py-2 text-sm font-semibold;
+    overflow-wrap: anywhere;
+  }
+  .portal-account-panel nav svg { @apply text-primary; }
+  .portal-account-support summary { @apply cursor-pointer; }
+  .portal-account-support summary::after { content: "+"; @apply ml-auto text-base text-muted-foreground; }
+  .portal-account-support[open] summary::after { content: "−"; }
+  .portal-account-support p { @apply whitespace-pre-line break-words px-2.5 pb-2 text-sm text-muted-foreground; }
+  .portal-account-socials { @apply mt-1 border-t border-border pt-2; }
+  .portal-account-socials .portal-eyebrow { @apply px-2.5 text-muted-foreground; }
+  .portal-menu-logout { @apply grid gap-2 border-t border-border pt-1; }
+  .portal-menu-logout button { @apply justify-start border-transparent px-2.5 text-muted-foreground; }
+
+  .portal-drawer {
+    @apply fixed inset-y-0 left-0 m-0 max-h-none max-w-full border-0 bg-sidebar p-0 text-foreground;
+    width: min(var(--sidebar-width), calc(100vw - 2.5rem));
+    height: 100dvh;
+  }
+  .portal-drawer::backdrop { background: hsl(var(--foreground) / .38); }
+  .portal-main { @apply mx-auto w-full min-w-0 p-4 outline-none sm:p-6 lg:p-8; max-width: var(--content-width); }
+  .portal-main [tabindex="-1"][id] { scroll-margin-block-start: 1rem; }
+
+  @media (min-width: 48rem) {
+    .portal-workspace { grid-template-columns: 5rem minmax(0, 1fr); }
+  }
+  @media (min-width: 68rem) {
+    .portal-workspace { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+  }
+  @media (min-width: 48rem) and (max-width: 67.999rem) {
+    .portal-sidebar { @apply items-center gap-3 px-2; }
+    .portal-sidebar-brand { @apply justify-center px-0; }
+    .portal-sidebar-brand .portal-wordmark > span:last-child, .portal-identity > div, .portal-nav-link > span,
+    .portal-nav .portal-eyebrow, .portal-help strong, .portal-help p, .portal-account-actions .portal-account-name { @apply sr-only; }
+    .portal-identity { @apply justify-center border-transparent bg-transparent p-0; }
+    .portal-nav { @apply mx-0 w-full justify-items-center; }
+    .portal-nav-link { @apply size-11 justify-center p-0; }
+    .portal-nav-link[aria-current="page"]::after { @apply absolute right-0.5 top-2 size-1; }
+    .portal-help { @apply flex size-11 items-center justify-center p-0; }
+    .portal-help > svg:first-child { @apply m-0; }
+    .portal-help > svg:last-child { display: none; }
+    .portal-account-actions { @apply w-full flex-col justify-center; }
+  }
+
+  @media (max-width: 67.999rem) {
+    .portal-account-trigger .portal-account-name, .portal-account-chevron { @apply sr-only; }
+    .portal-account-trigger .portal-account { @apply gap-0; }
+  }
+  @media (max-width: 47.999rem) {
+    .portal-topbar-inner { @apply gap-1 px-3; }
+    .portal-date, .portal-breadcrumb > span, .portal-breadcrumb svg { display: none; }
+    .portal-breadcrumb { @apply ml-1; }
+    .portal-account-menu { @apply pl-1; }
+    .portal-account-trigger .portal-avatar { @apply size-8 text-xs; }
+  }
+  @media (max-height: 34rem) {
+    .portal-sidebar { @apply gap-2; }
+    .portal-nav { min-height: 6rem; }
+    .portal-help { @apply py-2; }
+    .portal-help > svg:first-child, .portal-help p { display: none; }
+  }
+  @media (max-height: 34rem) and (min-width: 48rem) and (max-width: 67.999rem) {
+    .portal-help > svg:first-child { display: block; }
+  }
+  @media (forced-colors: active) {
+    .portal-nav-link[aria-current="page"], .portal-shortcut[aria-current="page"] { outline: 1px solid Highlight; }
+    .portal-account-panel { border-color: CanvasText; }
+  }
+}

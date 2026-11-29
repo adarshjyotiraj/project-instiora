@@ -9,10 +9,10 @@ import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { formatDate, LoadState, PageHeading, Pagination } from "./academic-ui";
 import { academicRequest, errorMessage } from "./auth-api";
-import { Button, ErrorNotice, InputField, linkClass, StatusNotice } from "./controls";
+import { Button, ErrorNotice, InputField, linkClass, StatusChip, StatusNotice, TextAreaField } from "./controls";
 import type { PortalPageProps } from "./workspace";
 
-export { LoadState, PageHeading, Pagination };
+export { LoadState, PageHeading, Pagination, TextAreaField as CampusTextArea };
 
 type Params = Record<string, string | number | undefined>;
 type PublicationSection = "notices" | "calendar";
@@ -59,16 +59,6 @@ export function CampusSelect({ label, children, ...props }: ComponentProps<"sele
     <div className="academic-filter">
       <label htmlFor={id}>{label}</label>
       <select {...props} id={id} className="academic-input">{children}</select>
-    </div>
-  );
-}
-
-export function CampusTextArea({ label, ...props }: ComponentProps<"textarea"> & { label: string }) {
-  const id = useId();
-  return (
-    <div className="academic-filter">
-      <label htmlFor={id}>{label}</label>
-      <textarea rows={4} {...props} id={id} className="academic-input resize-y" />
     </div>
   );
 }
@@ -177,7 +167,7 @@ export function LeaveCard({ item, showStudent, children }: { item: CampusLeaveRe
           <p>{showStudent ? `${item.subjectName} · ` : ""}{item.teacherName} · {item.termName}</p>
           <p><CampusDateRange startsOn={item.startsOn} endsOn={item.endsOn} /></p>
         </div>
-        <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">{campusLabels[item.status]}</span>
+        <StatusChip status={campusLabels[item.status]} />
       </header>
       {item.reason && <p className="whitespace-pre-wrap break-words text-sm"><strong>Reason</strong><br />{item.reason}</p>}
       {item.reviewNote && <p className="whitespace-pre-wrap break-words text-sm"><strong>Review note</strong><br />{item.reviewNote}</p>}
@@ -255,7 +245,7 @@ function LeaveForm({ user, onSubmitted }: Pick<PortalPageProps, "user"> & { onSu
           )}
         </div>
         <div className="sm:col-span-2">
-          <CampusTextArea label="Reason" required maxLength={1_000} value={reason} onChange={(event) => setReason(event.target.value)} />
+          <TextAreaField label="Reason" required maxLength={1_000} value={reason} onChange={(event) => setReason(event.target.value)} />
         </div>
       </fieldset>
       {formError && <ErrorNotice>{formError}</ErrorNotice>}

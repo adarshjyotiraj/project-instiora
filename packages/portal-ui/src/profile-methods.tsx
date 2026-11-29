@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   oidcProviderNames, reauthenticatePasswordSchema, type AuthUser, type OidcProviderName, type SignInMethodName,
 } from "@instiora/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -20,17 +20,21 @@ const callbackMessages = {
   failed: "The provider could not complete your request. Try again.",
 };
 
+export function linkedMethodsOptions(user: AuthUser) {
+  return queryOptions({
+    queryKey: ["identity", user.id, "methods"] as const,
+    queryFn: ({ signal }) => identityRequest<LinkedMethods>(user, "methods", { signal }),
+  });
+}
+
 export function ProfileMethods({ portal, user, onSession }: { portal: Portal; user: AuthUser; onSession: (user: AuthUser) => void }) {
   const client = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
   const [callback, setCallback] = useState<keyof typeof callbackMessages>();
   const [selected, setSelected] = useState<SignInMethodName>();
-  const queryKey = ["identity", user.id, "methods"] as const;
-  const methods = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => identityRequest<LinkedMethods>(user, "methods", { signal }),
-  });
+  const methodOptions = linkedMethodsOptions(user);
+  const methods = useQuery(methodOptions);
   const options = useQuery({ queryKey: identityOptionsKey, queryFn: getIdentityOptions });
   const passwordForm = useForm({ resolver: zodResolver(reauthenticatePasswordSchema), defaultValues: { password: "" } });
 
@@ -43,7 +47,7 @@ export function ProfileMethods({ portal, user, onSession }: { portal: Portal; us
     void navigate({ pathname: location.pathname, search: params.size ? `?${params}` : "", hash: location.hash }, { replace: true });
   }, [location, navigate]);
 
-  const refreshMethods = () => client.invalidateQueries({ queryKey });
+  const refreshMethods = () => client.invalidateQueries({ queryKey: methodOptions.queryKey });
   function updateExpiredProof(error: unknown) {
     if (error instanceof ApiError && error.details?.code === "REAUTHENTICATION_REQUIRED") void refreshMethods();
   }
@@ -81,7 +85,7 @@ export function ProfileMethods({ portal, user, onSession }: { portal: Portal; us
   return (
     <>
       <section className="academic-card" aria-labelledby="sign-in-methods-heading">
-        <h2 id="sign-in-methods-heading">Sign-in methods</h2>
+        <h2 id="sign-in-methods-heading" tabIndex={-1}>Sign-in methods</h2>
         {callback === "failed" && <ErrorNotice>{callbackMessages.failed}</ErrorNotice>}
         {callback && callback !== "failed" && <StatusNotice>{callbackMessages[callback]}</StatusNotice>}
         <LoadState busy={methods.isPending} error={methods.error} onRetry={() => void methods.refetch()} label="your sign-in methods" />
@@ -153,7 +157,7 @@ export function ProfileMethods({ portal, user, onSession }: { portal: Portal; us
         )}
       </section>
       {password?.enabled && (
-        <section className="academic-card" aria-label="Password">
+        <section className="academic-card" id="profile-password" tabIndex={-1} aria-label="Password">
           <ChangePassword user={user} onSession={onSession} />
         </section>
       )}

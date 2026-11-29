@@ -1,5 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { clsx, type ClassValue } from "clsx";
+import { CircleAlert, Inbox, Info, type LucideIcon } from "lucide-react";
 import { forwardRef, useId, type ComponentProps, type ReactNode } from "react";
 import { twMerge } from "tailwind-merge";
 
@@ -8,12 +9,14 @@ function cn(...inputs: ClassValue[]) {
 }
 
 const buttonVariants = cva(
-  "inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-55",
+  "portal-button inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 text-sm font-bold",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-        outline: "border border-border bg-card text-foreground hover:bg-muted",
+        primary: "bg-primary text-primary-foreground enabled:hover:bg-primary-pressed",
+        outline: "border border-control bg-card text-foreground enabled:hover:bg-tile",
+        ghost: "bg-transparent text-primary enabled:hover:bg-tile",
+        danger: "bg-destructive text-destructive-foreground enabled:hover:bg-destructive-pressed",
       },
     },
     defaultVariants: { variant: "primary" },
@@ -29,29 +32,15 @@ export function Button({
   return <button className={cn(buttonVariants({ variant }), className)} type={type} {...props} />;
 }
 
-export const InputField = forwardRef<
-  HTMLInputElement,
-  ComponentProps<"input"> & { label: string; error?: string }
->(function InputField({ label, error, className, ...props }, ref) {
-  const id = useId();
+type FieldProps = { label: string; error?: string };
 
+function FieldFrame({ label, id, error, children }: FieldProps & { id: string; children: ReactNode }) {
   return (
-    <div className="grid gap-2">
-      <label className="text-sm font-medium text-foreground" htmlFor={id}>
+    <div className="grid min-w-0 gap-2">
+      <label className="text-sm font-semibold text-foreground" htmlFor={id}>
         {label}
       </label>
-      <input
-        {...props}
-        id={id}
-        ref={ref}
-        className={cn(
-          "min-h-12 w-full rounded-md border border-border bg-card px-3.5 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:bg-muted",
-          error && "border-destructive",
-          className,
-        )}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-      />
+      {children}
       {error && (
         <p id={`${id}-error`} className="text-sm text-destructive">
           {error}
@@ -59,25 +48,104 @@ export const InputField = forwardRef<
       )}
     </div>
   );
+}
+
+function useFieldAttributes({ id, error, "aria-describedby": description, "aria-invalid": invalid }:
+  Pick<ComponentProps<"input">, "id" | "aria-describedby" | "aria-invalid"> & { error?: string }) {
+  const generated = useId();
+  const fieldId = id ?? generated;
+  return {
+    id: fieldId,
+    "aria-invalid": error ? true : invalid,
+    "aria-describedby": [description, error && `${fieldId}-error`].filter(Boolean).join(" ") || undefined,
+  };
+}
+
+export const InputField = forwardRef<HTMLInputElement, ComponentProps<"input"> & FieldProps>(
+  function InputField({ label, error, className, ...props }, ref) {
+    const field = useFieldAttributes({ ...props, error });
+    return (
+      <FieldFrame id={field.id} label={label} error={error}>
+        <input {...props} {...field} ref={ref} className={cn("academic-input", className)} />
+      </FieldFrame>
+    );
+  },
+);
+
+export const TextAreaField = forwardRef<HTMLTextAreaElement, ComponentProps<"textarea"> & FieldProps>(
+  function TextAreaField({ label, error, className, rows = 4, ...props }, ref) {
+    const field = useFieldAttributes({ ...props, error });
+    return (
+      <FieldFrame id={field.id} label={label} error={error}>
+        <textarea {...props} {...field} ref={ref} rows={rows} className={cn("academic-input resize-y", className)} />
+      </FieldFrame>
+    );
+  },
+);
+
+export interface SelectOption {
+  value: string | number;
+  label: string;
+}
+
+export const SelectField = forwardRef<HTMLSelectElement, ComponentProps<"select"> & FieldProps & {
+  options: readonly SelectOption[];
+  placeholder?: string;
+}>(function SelectField({ label, error, options, placeholder, className, ...props }, ref) {
+  const field = useFieldAttributes({ ...props, error });
+  return (
+    <FieldFrame id={field.id} label={label} error={error}>
+      <select {...props} {...field} ref={ref} className={cn("academic-input", className)}>
+        {placeholder && <option value="">{placeholder}</option>}
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    </FieldFrame>
+  );
 });
 
 export function ErrorNotice({ children }: { children: ReactNode }) {
   return (
-    <div
-      role="alert"
-      className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
-    >
-      {children}
+    <div role="alert" className="portal-notice portal-error">
+      <CircleAlert aria-hidden="true" />
+      <div>{children}</div>
     </div>
   );
 }
 
-export function StatusNotice({ children }: { children: ReactNode }) {
+export function StatusNotice({ children, loading = false }: { children: ReactNode; loading?: boolean }) {
   return (
-    <div role="status" className="rounded-md border border-border bg-muted p-3 text-sm text-muted-foreground">
-      {children}
+    <div role="status" className="portal-notice portal-status" data-loading={loading || undefined}>
+      <Info aria-hidden="true" />
+      <div>{children}</div>
     </div>
   );
 }
 
-export const linkClass = "w-fit rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+export function EmptyState({ children, icon: Icon = Inbox }: { children: ReactNode; icon?: LucideIcon }) {
+  return (
+    <div role="status" className="portal-empty">
+      <span className="portal-icon-tile"><Icon aria-hidden="true" /></span>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+export function StatusChip({ status, children }: { status: string; children?: ReactNode }) {
+  return <span className="academic-tag" data-status={status}>{children ?? status}</span>;
+}
+
+export function Card({ className, ...props }: ComponentProps<"div">) {
+  return <div {...props} className={cn("portal-card", className)} />;
+}
+
+export function Metric({ label, value, detail }: { label: string; value: ReactNode; detail?: ReactNode }) {
+  return (
+    <Card className="p-4 sm:p-5">
+      <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-2 text-3xl font-bold tabular-nums tracking-tight">{value}</dd>
+      {detail && <dd className="mt-1 text-sm text-muted-foreground">{detail}</dd>}
+    </Card>
+  );
+}
+
+export const linkClass = "w-fit rounded-sm text-sm font-semibold text-primary underline-offset-4 hover:text-primary-pressed hover:underline";

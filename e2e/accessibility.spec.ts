@@ -25,7 +25,7 @@ async function signIn(page: Page, role: keyof typeof credentials) {
   await page.getByLabel("Username or email").fill(username);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Portal shortcuts" })).toBeVisible();
 }
 
 const loginViews = [
@@ -58,22 +58,58 @@ test.describe("mobile student attendance", () => {
     await expect(main).toBeFocused();
 
     const navigation = page.getByRole("navigation", { name: "Portal navigation" });
+    const menu = page.getByRole("button", { name: "Open navigation" });
+    await menu.press("Enter");
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expectAccessible(page, "mobile navigation");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+    await menu.press("Enter");
     const attendance = navigation.getByRole("link", { name: "Attendance", exact: true });
     await attendance.press("Enter");
-    await expect(attendance).toHaveAttribute("aria-current", "page");
     await expect(main).toBeFocused();
     await expect(page.getByRole("heading", { name: "Subject attendance", exact: true })).toBeVisible();
     await expectAccessible(page, "student attendance");
 
+    await menu.press("Enter");
+    await expect(attendance).toHaveAttribute("aria-current", "page");
     const day = navigation.getByRole("link", { name: "Day attendance", exact: true });
     await day.press("Enter");
-    await expect(day).toHaveAttribute("aria-current", "page");
     await expect(main).toBeFocused();
     await expect(page.getByRole("listitem").filter({ hasText: /10:00.*Calculus I/ })).toBeVisible();
     await expectAccessible(page, "student day attendance");
+    await menu.press("Enter");
+    await expect(day).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Escape");
     expect(await page.evaluate(() => ({ viewport: window.innerWidth, document: document.documentElement.scrollWidth })))
       .toEqual({ viewport: 320, document: 320 });
   });
+});
+
+test("tablet users can operate the account menu and reach profile sections by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await signIn(page, "student");
+  const rail = page.getByRole("navigation", { name: "Portal navigation" });
+  await expect(rail.getByRole("link", { name: "Attendance", exact: true })).toBeVisible();
+
+  const account = page.getByRole("button", { name: /Account menu for/ });
+  const shortcuts = page.getByRole("navigation", { name: "Account shortcuts" });
+  await account.press("Enter");
+  await expect(shortcuts.getByRole("link", { name: "Change password" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(shortcuts.getByRole("link", { name: "Profile & settings" })).toBeFocused();
+  await expectAccessible(page, "tablet account menu");
+  await page.keyboard.press("Escape");
+  await expect(shortcuts).toBeHidden();
+  await expect(account).toBeFocused();
+
+  await account.press("Space");
+  await shortcuts.getByRole("link", { name: "Notification settings" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Notification settings" })).toBeFocused();
+  await expect(shortcuts).toBeHidden();
+  await account.press("Enter");
+  await shortcuts.getByRole("link", { name: "Linked sign-in methods" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Sign-in methods", exact: true })).toBeFocused();
 });
 
 test("admin attendance chart has a named table and an accessible dashboard", async ({ page }) => {

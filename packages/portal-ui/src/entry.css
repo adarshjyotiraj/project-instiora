@@ -1,0 +1,190 @@
+@layer components {
+  .portal-frame {
+    @apply grid min-h-screen bg-card;
+    min-height: 100svh;
+    grid-template-columns: minmax(0, 0.96fr) minmax(0, 1fr);
+  }
+
+  .portal-brand, .portal-splash {
+    @apply relative isolate overflow-hidden text-primary-foreground;
+    background-color: hsl(var(--brand-deep));
+    background-image:
+      radial-gradient(ellipse at 35% 63%, hsl(var(--primary) / .82), transparent 67%),
+      linear-gradient(145deg, hsl(var(--brand-deep)), hsl(var(--brand-mid)) 58%, hsl(var(--brand-deep)));
+  }
+
+  .portal-brand::before, .portal-brand::after, .portal-splash::before, .portal-splash::after {
+    content: "";
+    @apply pointer-events-none absolute -z-10 rounded-full border border-card/10;
+    width: 85%;
+    aspect-ratio: 1;
+    top: -52%;
+    right: -32%;
+    box-shadow: 0 0 0 2.75rem hsl(var(--card) / .024), 0 0 0 5.5rem hsl(var(--card) / .018);
+  }
+
+  .portal-brand::after, .portal-splash::after {
+    width: 90%;
+    inset: auto auto -53% -42%;
+  }
+
+  .portal-brand {
+    @apply grid;
+    align-content: center;
+    padding: 7rem clamp(2.25rem, 5.8vw, 6rem) 3rem;
+  }
+
+  .portal-brand > .portal-wordmark, .portal-splash-inner > .portal-wordmark {
+    @apply absolute;
+    top: clamp(1.75rem, 5vh, 3.5rem);
+    left: clamp(2.25rem, 5.8vw, 6rem);
+  }
+
+  .portal-brand .portal-mark, .portal-splash .portal-mark {
+    @apply border border-card/30 bg-card/15 text-primary-foreground;
+  }
+
+  .portal-brand-inner {
+    @apply mx-auto w-full min-w-0;
+    max-width: 31rem;
+  }
+
+  .portal-institute {
+    @apply inline-flex max-w-full items-center gap-2 rounded-full border border-card/25 bg-card/10 px-3 py-1.5 text-xs font-semibold;
+    overflow-wrap: anywhere;
+  }
+
+  .portal-institute svg { @apply size-4 shrink-0; }
+
+  .portal-brand-inner h1 {
+    @apply mb-2 mt-5 font-bold;
+    font-size: var(--size-cover);
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-title);
+  }
+
+  .portal-brand-inner > p { @apply text-lg font-medium text-primary-foreground/90; }
+
+  .portal-book {
+    @apply relative mx-auto mt-6 w-full;
+    max-width: 25rem;
+    aspect-ratio: 5 / 4;
+  }
+  .portal-book::before {
+    @apply absolute inset-0;
+    content: "";
+    background: url("./assets/login-book.webp") center / contain no-repeat;
+    /* Drop the illustration's flat violet ground so the panel gradient shines through. */
+    filter: grayscale(1) brightness(.68) contrast(1.95) brightness(1.7);
+    mix-blend-mode: screen;
+  }
+  .portal-book-chip {
+    @apply absolute inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control border border-card/30 px-3 text-xs font-semibold;
+    background: linear-gradient(125deg, hsl(var(--primary)), hsl(var(--primary-pressed)));
+    min-height: 17%;
+  }
+  .portal-book-chip svg { @apply size-4 shrink-0; }
+  .portal-book-chip:first-child { left: 5%; top: 18%; min-width: 33%; transform: rotate(-5deg); }
+  .portal-book-chip:last-child { right: 6%; bottom: 13.5%; min-width: 36%; transform: rotate(5deg); }
+
+  .portal-content {
+    @apply grid min-w-0 place-items-center bg-card;
+    padding: clamp(2.5rem, 6vh, 4rem) clamp(2.25rem, 5vw, 5rem);
+  }
+
+  .portal-entry-form { @apply grid w-full min-w-0 gap-5; max-width: 25rem; }
+  .portal-entry-label { @apply grid justify-items-start gap-4; }
+  .portal-entry-label .portal-icon-tile { @apply size-12 rounded-card; }
+  .portal-entry-label .portal-icon-tile svg { @apply size-6; }
+  .portal-entry-label + .portal-login-heading, .portal-entry-label + .portal-panel-title { @apply -mt-3; }
+
+  .portal-panel-title {
+    @apply text-3xl font-bold text-foreground;
+    letter-spacing: var(--tracking-title);
+  }
+
+  .portal-login-note { @apply mt-2 text-sm text-muted-foreground; }
+  .portal-providers { @apply grid gap-3; }
+  .portal-entry-form .portal-button, .portal-entry-form .academic-input { @apply min-h-12; }
+  .portal-entry-form .portal-provider { @apply relative px-11; }
+  .portal-provider-logo {
+    @apply absolute left-4 size-5;
+    background-position: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+  }
+  .portal-provider-logo[data-provider="google"] { background-image: url("./assets/google.svg"); }
+  .portal-provider-logo[data-provider="microsoft"] { background-image: url("./assets/microsoft.svg"); }
+
+  .portal-method-divider { @apply flex items-center gap-4 text-xs text-muted-foreground; }
+  .portal-method-divider::before, .portal-method-divider::after { @apply h-px flex-1 bg-border; content: ""; }
+  .portal-entry-form .portal-sign-in { @apply relative mt-1; }
+  .portal-sign-in svg { @apply absolute right-4 size-5; }
+  .portal-invite-link, .portal-back-link { @apply inline-flex min-h-8 items-center gap-2; }
+  .portal-invite-link svg, .portal-back-link svg { @apply size-4 shrink-0; }
+  .portal-invite-link { @apply justify-self-center; }
+  .portal-entry-form form > a { @apply inline-flex min-h-8 items-center; }
+
+  .portal-splash {
+    @apply grid min-h-screen place-items-center px-6 pb-12 pt-28;
+    min-height: 100svh;
+  }
+  .portal-splash-inner { @apply grid w-full max-w-sm gap-5; }
+  .portal-splash-art { @apply relative mx-auto grid size-48 place-items-center; }
+  .portal-splash-art .portal-mark {
+    @apply size-16 rounded-card;
+    animation: portal-logo-in var(--transition) both;
+  }
+  .portal-splash-art .portal-mark svg { @apply size-8; }
+  @keyframes portal-logo-in { from { opacity: 0; transform: translateY(.25rem) scale(.95); } }
+  .portal-splash-orbit {
+    @apply absolute inset-4 rounded-full border border-card/25;
+    animation: portal-orbit 36s linear infinite;
+  }
+  .portal-splash-orbit span {
+    @apply absolute grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-card/25;
+    background: hsl(var(--primary-pressed));
+  }
+  .portal-splash-orbit span svg { @apply size-4; animation: portal-orbit 36s linear reverse infinite; }
+  .portal-splash-orbit span:nth-child(1) { inset: 0 auto auto 50%; }
+  .portal-splash-orbit span:nth-child(2) { inset: 50% auto auto 100%; }
+  .portal-splash-orbit span:nth-child(3) { inset: 100% auto auto 50%; }
+  .portal-splash-orbit span:nth-child(4) { inset: 50% auto auto 0; }
+  @keyframes portal-orbit { to { transform: rotate(1turn); } }
+  .portal-splash-heading { @apply text-center; }
+  .portal-splash-heading p { @apply break-words text-lg font-medium text-primary-foreground/90; }
+  .portal-splash-heading h1 { @apply mt-1 text-4xl font-bold tracking-tight; }
+  .portal-splash-features { @apply flex flex-wrap justify-center gap-2 text-xs font-semibold; }
+  .portal-splash-features li { @apply rounded-full border border-card/25 bg-card/10 px-3 py-1.5; }
+  .portal-progress-line { @apply mt-3 flex items-center gap-3 text-sm font-semibold tabular-nums; }
+  .portal-progress-line span { @apply min-w-10 text-right; }
+  .portal-startup-checks { @apply grid gap-2 text-sm text-primary-foreground/90; }
+  .portal-startup-checks li { @apply flex items-center gap-2.5; }
+  .portal-startup-checks svg, .portal-pending-dot { @apply size-4; }
+  .portal-pending-dot { @apply rounded-full border border-card/70; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .portal-splash-art .portal-mark, .portal-splash-orbit, .portal-splash-orbit span svg { animation: none; }
+  }
+
+  @media (max-width: 47.999rem) {
+    .portal-frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .portal-brand {
+      @apply block px-6 pb-6 pt-5;
+    }
+    .portal-brand > .portal-wordmark { position: static; }
+    .portal-brand-inner { @apply mx-0 max-w-none; }
+    .portal-institute { @apply absolute right-6 top-6; max-width: calc(100% - 12rem); }
+    .portal-institute { display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .portal-institute svg { display: none; }
+    .portal-brand-inner h1 { @apply mb-1 mt-4 text-3xl; }
+    .portal-brand-inner > p { @apply text-sm; }
+    .portal-book { display: none; }
+    .portal-content { align-items: start; padding: 2rem 1.5rem max(2rem, env(safe-area-inset-bottom)); }
+    .portal-entry-label { @apply flex items-center gap-3; }
+    .portal-entry-label .portal-icon-tile { @apply size-9 rounded-control; }
+    .portal-entry-label .portal-icon-tile svg { @apply size-5; }
+    .portal-entry-label + .portal-login-heading, .portal-entry-label + .portal-panel-title { @apply -mt-2; }
+    .portal-splash-inner > .portal-wordmark { @apply left-6 top-5; }
+  }
+}

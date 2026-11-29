@@ -65,7 +65,7 @@ export function NotificationPreferences({ user }: { user: AuthUser }) {
   });
   return (
     <section className="academic-card" aria-labelledby="notification-preferences">
-      <h2 id="notification-preferences">Notification settings</h2>
+      <h2 id="notification-preferences" tabIndex={-1}>Notification settings</h2>
       <LoadState busy={settings.isPending} error={settings.error} onRetry={() => void settings.refetch()} label="notification settings" />
       {settings.data && <>
         <div className="flex flex-wrap gap-2">

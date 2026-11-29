@@ -2,11 +2,12 @@ import type { AuthUser } from "@instiora/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell, CircleAlert, Clock3, Megaphone, Wallet } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { LoadState, PageHeading, Pagination } from "./academic-ui";
 import { errorMessage } from "./auth-api";
-import { Button, ErrorNotice, linkClass } from "./controls";
+import { Button, ErrorNotice, linkClass, StatusChip } from "./controls";
 import { notificationKey, notificationRequest, useNotifications } from "./notification-api";
+import { PortalTooltip } from "./primitives";
 import type { PortalPage, PortalPageProps } from "./workspace";
 
 const kindIcon = { low_attendance: CircleAlert, installment_upcoming: Clock3, installment_overdue: Wallet, campus_publication: Megaphone };
@@ -16,12 +17,13 @@ export function NotificationShortcut({ user }: { user: AuthUser }) {
   const data = useNotifications(user, 1, 1).data;
   const count = data?.unreadCount ?? 0;
   return (
-    <Link to="/notifications" aria-label={count ? `Notifications, ${count} unread` : "Notifications"}
-      className="relative grid size-11 place-items-center rounded-md text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <Bell size={20} aria-hidden="true" />
-      {count > 0 && <span className="absolute right-0 top-0 min-w-5 rounded-full bg-primary px-1 text-center text-[0.65rem] font-semibold leading-5 text-primary-foreground"
-        aria-hidden="true">{count > 99 ? "99+" : count}</span>}
-    </Link>
+    <PortalTooltip label="Notifications">
+      <NavLink to="/notifications" aria-label={count ? `Notifications, ${count} unread` : "Notifications"} className="portal-shortcut">
+        <Bell aria-hidden="true" />
+        {count > 0 && <span className="portal-unread-badge"
+          aria-hidden="true">{count > 99 ? "99+" : count}</span>}
+      </NavLink>
+    </PortalTooltip>
   );
 }
 
@@ -60,7 +62,7 @@ function NotificationCenter({ user }: PortalPageProps) {
                   <li key={id} className="flex flex-wrap items-start gap-3 py-4">
                     <span className="academic-section-icon"><Icon size={19} aria-hidden="true" /></span>
                     <div className="min-w-48 flex-1">
-                      <p className="break-words font-semibold">{title} {!readAt && <span className="academic-tag">Unread</span>}</p>
+                      <p className="break-words font-semibold">{title} {!readAt && <StatusChip status="Unread" />}</p>
                       {body && <p className="mt-1 break-words text-sm text-muted-foreground">{body}</p>}
                       <time dateTime={createdAt} className="mt-1 block text-xs text-muted-foreground">{notificationDate.format(new Date(createdAt))}</time>
                       {isLocalPage(href) && <Link className={`${linkClass} academic-link mt-1`} to={href} onClick={() => {

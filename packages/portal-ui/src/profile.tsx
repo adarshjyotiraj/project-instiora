@@ -1,12 +1,11 @@
 import { profileUpdateSchema, type AcademicProfile, type AuthUser } from "@instiora/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useId } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { formatDate, LoadState, PageHeading, useAcademicQuery } from "./academic-ui";
 import { academicRequest, errorMessage, type Portal } from "./auth-api";
 import { ProfileCollegeSupport } from "./campus-settings";
-import { Button, ErrorNotice, InputField, StatusNotice } from "./controls";
+import { Button, ErrorNotice, InputField, StatusNotice, TextAreaField } from "./controls";
 import { NotificationPreferences } from "./notification-settings";
 import { ProfileMethods } from "./profile-methods";
 
@@ -19,7 +18,6 @@ function contactValues({ mobile, address }: AcademicProfile): ContactValues {
 function ContactForm({ user, profile }: { user: AuthUser; profile: AcademicProfile }) {
   const client = useQueryClient();
   const form = useForm<ContactValues>({ defaultValues: contactValues(profile) });
-  const addressId = useId();
   const mutation = useMutation({
     mutationFn: (body: z.output<typeof profileUpdateSchema>) =>
       academicRequest<AcademicProfile>(user, "/api/academics/profile", { method: "PATCH", body }),
@@ -50,13 +48,8 @@ function ContactForm({ user, profile }: { user: AuthUser; profile: AcademicProfi
       <form className="grid gap-4" noValidate onSubmit={submit}>
         <InputField {...form.register("mobile")} label="Mobile" type="tel" autoComplete="tel" maxLength={30}
           disabled={mutation.isPending} error={errors.mobile?.message} />
-        <div className="grid gap-2">
-          <label className="text-sm font-medium" htmlFor={addressId}>Address</label>
-          <textarea {...form.register("address")} className="academic-input" id={addressId} rows={3} maxLength={500}
-            autoComplete="street-address" disabled={mutation.isPending} aria-invalid={Boolean(errors.address)}
-            aria-describedby={errors.address ? `${addressId}-error` : undefined} />
-          {errors.address && <p id={`${addressId}-error`} className="text-sm text-destructive">{errors.address.message}</p>}
-        </div>
+        <TextAreaField {...form.register("address")} label="Address" rows={3} maxLength={500}
+          autoComplete="street-address" disabled={mutation.isPending} error={errors.address?.message} />
         {mutation.isError && <ErrorNotice>{errorMessage(mutation.error, "Contact details could not be saved.")}</ErrorNotice>}
         {mutation.isSuccess && !isDirty && <StatusNotice>Contact details saved.</StatusNotice>}
         <Button className="w-fit" type="submit" disabled={mutation.isPending || !isDirty}>
