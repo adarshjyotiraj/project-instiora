@@ -1,5 +1,6 @@
 import type { AuthUser } from "@instiora/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BellRing, Mail, MonitorSmartphone } from "lucide-react";
 import { useHref } from "react-router-dom";
 import { LoadState } from "./academic-ui";
 import { errorMessage } from "./auth-api";
@@ -65,15 +66,17 @@ export function NotificationPreferences({ user }: { user: AuthUser }) {
   });
   return (
     <section className="academic-card" aria-labelledby="notification-preferences">
-      <h2 id="notification-preferences" tabIndex={-1}>Notification settings</h2>
+      <h2 id="notification-preferences" tabIndex={-1} className="campus-card-title">
+        {user.role === "student" && <span className="portal-icon-tile"><BellRing aria-hidden="true" /></span>}Notification settings
+      </h2>
       <LoadState busy={settings.isPending} error={settings.error} onRetry={() => void settings.refetch()} label="notification settings" />
       {settings.data && <>
-        <div className="flex flex-wrap gap-2">
+        <div className="campus-notification-options flex flex-wrap gap-2">
           <Button variant="outline" aria-pressed={settings.data.emailEnabled} disabled={update.isPending}
-            onClick={() => update.mutate("email")}>Email alerts</Button>
+            onClick={() => update.mutate("email")}>{user.role === "student" && <Mail aria-hidden="true" />}Email alerts</Button>
           <Button variant="outline" aria-pressed={settings.data.pushSubscribed}
             disabled={update.isPending || !settings.data.pushAvailable || !settings.data.browserAvailable}
-            onClick={() => update.mutate("push")}>Browser push</Button>
+            onClick={() => update.mutate("push")}>{user.role === "student" && <MonitorSmartphone aria-hidden="true" />}Browser push</Button>
         </div>
         {(!settings.data.pushAvailable || !settings.data.browserAvailable) && (
           <p className="text-sm text-muted-foreground">Push requires institute configuration and a supported browser on the secure, deployed portal.</p>

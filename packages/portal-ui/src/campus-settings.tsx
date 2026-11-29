@@ -5,7 +5,7 @@ import {
   type StudentServiceRow,
 } from "@instiora/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ContactRound, PanelsTopLeft } from "lucide-react";
+import { ArrowUpRight, Building2, ContactRound, Globe, LifeBuoy, Mail, MapPin, PanelsTopLeft, Phone } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
@@ -13,7 +13,7 @@ import { LoadState, PageHeading, Pagination } from "./academic-ui";
 import { errorMessage } from "./auth-api";
 import { campusModuleKey, campusRequest, useCampusModules } from "./campus-api";
 import { CampusTextArea } from "./communication-pages";
-import { Button, ErrorNotice, InputField, linkClass, StatusNotice } from "./controls";
+import { Button, EmptyState, ErrorNotice, InputField, linkClass, StatusNotice } from "./controls";
 import type { PortalPage, PortalPageProps } from "./workspace";
 
 const moduleLabels = { transport: "Transport", library: "Library", gallery: "Gallery", qr: "QR attendance" } satisfies Record<CampusModule, string>;
@@ -208,20 +208,23 @@ function CollegeDirectory({ name, directory }: DirectoryResponse) {
   const hasContactDetails = Boolean(email || phone || address || website);
   return (
     <>
-      <section className="academic-card" aria-labelledby="college-name">
-        {logo && <img src={logo} alt="" referrerPolicy="no-referrer" className="max-h-20 w-fit max-w-full object-contain" />}
-        <h2 id="college-name">{name}</h2>
+      <section className="academic-card campus-college-directory" aria-labelledby="college-name">
+        <header>
+          {logo ? <img src={logo} alt="" referrerPolicy="no-referrer" className="max-h-20 w-fit max-w-full object-contain" /> :
+            <span className="portal-icon-tile"><Building2 aria-hidden="true" /></span>}
+          <h2 id="college-name">{name}</h2>
+        </header>
         {hasContactDetails ? (
-          <address className="grid gap-3 not-italic">
-            {address && <p className="whitespace-pre-line break-words">{address}</p>}
-            {email && <a className={linkClass} href={`mailto:${email}`}>{email}</a>}
-            {phone && <a className={linkClass} href={`tel:${phone}`}>{phone}</a>}
-            {website && <a className={linkClass} href={website} rel="noreferrer">Institute website</a>}
+          <address className="campus-directory-contacts">
+            {address && <p className="whitespace-pre-line break-words"><MapPin aria-hidden="true" />{address}</p>}
+            {email && <a className={linkClass} href={`mailto:${email}`}><Mail aria-hidden="true" />{email}</a>}
+            {phone && <a className={linkClass} href={`tel:${phone}`}><Phone aria-hidden="true" />{phone}</a>}
+            {website && <a className={linkClass} href={website} rel="noreferrer"><Globe aria-hidden="true" />Institute website</a>}
           </address>
-        ) : <StatusNotice>No institute contact details have been published.</StatusNotice>}
+        ) : <EmptyState icon={ContactRound}>No institute contact details have been published.</EmptyState>}
       </section>
       {(helpAndSupport || socialLinks.length > 0) && <section className="academic-card" aria-labelledby="college-support">
-        <h2 id="college-support">Help and support</h2>
+        <h2 className="campus-card-title" id="college-support"><span className="portal-icon-tile"><LifeBuoy aria-hidden="true" /></span>Help and support</h2>
         <SupportDetails directory={directory} />
       </section>}
     </>
@@ -233,8 +236,8 @@ function SupportDetails({ directory: { helpAndSupport, socialLinks } }: { direct
     {helpAndSupport && <p className="whitespace-pre-line break-words">{helpAndSupport}</p>}
     {socialLinks.length > 0 && <div className="grid gap-2">
       <h3 className="font-semibold">Social links</h3>
-      <ul className="grid gap-2">{socialLinks.map(({ label, url }, index) => (
-        <li key={`${url}-${index}`}><a className={linkClass} href={url} rel="noreferrer">{label}</a></li>
+      <ul className="campus-social-links">{socialLinks.map(({ label, url }, index) => (
+        <li key={`${url}-${index}`}><a className={linkClass} href={url} rel="noreferrer">{label}<ArrowUpRight aria-hidden="true" /></a></li>
       ))}</ul>
     </div>}
   </>;
@@ -244,7 +247,7 @@ export function ProfileCollegeSupport({ user }: { user: AuthUser }) {
   const query = useDirectory(user);
   return (
     <section className="academic-card" aria-labelledby="profile-college-support">
-      <h2 id="profile-college-support" tabIndex={-1}>Help and support</h2>
+      <h2 className="campus-card-title" id="profile-college-support" tabIndex={-1}><span className="portal-icon-tile"><LifeBuoy aria-hidden="true" /></span>Help and support</h2>
       <LoadState busy={query.isPending} error={query.error} onRetry={() => void query.refetch()} label="college support" />
       {query.data && <SupportDetails directory={query.data.directory} />}
       <Link className={linkClass} to={`/${collegeContactPage.path}`}>Open college contact details</Link>

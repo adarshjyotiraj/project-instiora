@@ -1,0 +1,105 @@
+@layer components {
+  .portal-workspace[data-portal="student"] .campus-card-title {
+    @apply flex min-w-0 items-center gap-3;
+  }
+
+  .portal-workspace[data-portal="student"] .campus-publication-filters {
+    @apply w-full max-w-full items-start rounded-card border border-border bg-card p-4 sm:p-6;
+  }
+  .portal-workspace[data-portal="student"] .campus-publication-filters .academic-filter { @apply min-w-0; }
+
+  .campus-publication[data-section] {
+    @apply relative grid items-start gap-x-4 gap-y-2 sm:gap-x-5;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .campus-publication[data-section] > :first-child { @apply row-span-2; }
+  .campus-publication[data-section] > p {
+    @apply col-start-2 min-w-0 text-muted-foreground;
+    overflow-wrap: anywhere;
+  }
+  .campus-publication[data-section] .academic-card-heading { @apply block; }
+  .campus-publication[data-section]:has(.campus-publication-link) { @apply pr-12 sm:pr-16; }
+  .campus-publication[data-section] :is(h2, h3) { @apply break-words text-lg font-bold; }
+  .campus-publication[data-section] .campus-publication-meta { @apply mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs; }
+  .campus-publication[data-section] .campus-publication-link { overflow-wrap: anywhere; }
+  .campus-publication-link > svg {
+    @apply absolute right-2 top-1/2 size-8 -translate-y-1/2 rounded-full bg-tile p-2 text-primary sm:right-4 sm:size-10 sm:p-2.5;
+  }
+  .campus-publication[data-section="notices"] > p { @apply mt-2 border-t border-border pt-3 sm:pt-4; }
+  .campus-publication[data-section] .campus-kind {
+    @apply inline-flex rounded-full bg-active px-2.5 py-1 text-eyebrow font-bold uppercase text-primary-pressed;
+    letter-spacing: var(--tracking-label);
+  }
+  .campus-publication[data-section] .campus-kind[data-kind="event"] { @apply bg-warning-soft text-warning; }
+  .campus-publication[data-section] .campus-kind[data-kind="exam"] { @apply bg-danger-soft text-destructive; }
+  .campus-publication[data-section] .campus-kind[data-kind="holiday"] { @apply bg-success-soft text-success; }
+  .campus-publication[data-section] .campus-kind[data-kind="news"] { @apply bg-info-soft text-info; }
+  .campus-date-tile { @apply grid min-h-16 min-w-12 place-content-center gap-0.5 rounded-control bg-tile px-2 py-2 text-center text-primary-pressed sm:min-h-20 sm:min-w-16; }
+  .campus-date-tile strong { @apply text-2xl font-bold tabular-nums; }
+  .campus-date-tile span { @apply text-eyebrow font-bold uppercase; letter-spacing: var(--tracking-label); }
+  .student-calendar-month { @apply grid min-w-0 gap-3; }
+  .student-calendar-month > h2 { @apply flex items-center gap-2 text-lg font-bold; }
+  .student-calendar-month > h2 > svg { @apply size-5 text-primary; }
+  .student-calendar-entries { @apply min-w-0 rounded-card border border-border bg-card shadow-card; }
+  .student-calendar-entries .campus-publication { @apply rounded-none border-0 bg-transparent shadow-none; }
+  .student-calendar-entries .campus-publication + .campus-publication { @apply border-t border-border; }
+  .student-calendar-entries .campus-publication:has(a):hover { transform: none; }
+
+  .campus-leave-history-heading { @apply flex flex-wrap items-end justify-between gap-3; }
+  .campus-leave-history-heading select { @apply w-full sm:w-48; }
+  .student-leave-page .campus-leave-card .academic-card-heading { @apply flex-nowrap; }
+  .student-leave-page .campus-leave-card .academic-tag { @apply shrink-0; }
+  .student-leave-page .campus-leave-card .academic-card-heading > div { @apply min-w-0; }
+  .student-leave-page .campus-leave-dates { @apply mt-2 flex items-center gap-2; }
+  .campus-leave-dates > svg { @apply size-4 shrink-0 text-primary; }
+  .student-leave-page .campus-leave-card > p { @apply rounded-control bg-sidebar p-4 leading-relaxed; }
+  .student-leave-page .campus-leave-card > p strong { @apply text-muted-foreground; }
+  .portal-workspace[data-portal="student"] .campus-syllabus-card .academic-card-heading {
+    @apply grid items-center justify-start;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .portal-workspace[data-portal="student"] .campus-syllabus-card > p { @apply border-t border-border pt-4; }
+
+  .campus-profile-summary {
+    @apply flex flex-wrap items-center gap-4 p-5 sm:gap-6 sm:p-8;
+    background: linear-gradient(110deg, hsl(var(--card)), hsl(var(--tile)));
+  }
+  .campus-profile-summary .portal-avatar { @apply size-16 text-2xl ring-4 ring-card sm:size-20 sm:text-3xl; }
+  .campus-profile-summary h2 { @apply mt-1 break-words text-2xl font-bold tracking-tight; }
+  .campus-profile-id {
+    @apply inline-flex min-h-10 max-w-full items-center gap-2 rounded-control border border-primary/20 bg-card px-3 py-2 font-semibold text-primary-pressed sm:ml-auto;
+    overflow-wrap: anywhere;
+  }
+  .campus-profile-id svg { @apply size-5 shrink-0; }
+  .portal-workspace[data-portal="student"] .campus-profile .academic-grid { @apply lg:grid-cols-2; }
+  .campus-profile .campus-profile-details { @apply items-stretch; }
+  .campus-profile-details > .academic-card { @apply content-start; }
+  .campus-profile-details > .academic-card:last-child { @apply lg:col-span-2; }
+  .campus-profile-details .academic-details { @apply grid-cols-2 gap-x-4 gap-y-5 border-t border-border pt-4; }
+  .campus-profile-details .academic-details > div { @apply rounded-none bg-transparent p-0; overflow-wrap: anywhere; }
+  .campus-profile-details .academic-details dt { @apply font-medium; }
+  .campus-profile-details .academic-details dd { @apply mt-1.5; }
+  .portal-workspace[data-portal="student"] .campus-method-details { @apply flex max-w-full items-center gap-3; }
+  .campus-method-details .portal-provider-logo { @apply static; }
+  .campus-method-details p { overflow-wrap: anywhere; }
+  .portal-workspace[data-portal="student"] .campus-method-status {
+    @apply inline-block rounded-full bg-muted px-2 py-0.5 align-middle text-xs font-semibold text-muted-foreground;
+  }
+  .portal-workspace[data-portal="student"] .campus-method-status[data-enabled="true"] { @apply bg-success-soft text-success; }
+  .portal-workspace[data-portal="student"] .campus-sign-in-methods > li:first-child { @apply pt-0; }
+  .portal-workspace[data-portal="student"] .campus-notification-options button[aria-pressed="true"] {
+    @apply border-primary bg-tile text-primary-pressed;
+  }
+  .campus-notification-options svg { @apply size-4; }
+
+  .campus-college-directory > header { @apply flex flex-wrap items-center gap-4 border-b border-border pb-4; }
+  .campus-directory-contacts { @apply grid grid-cols-1 gap-4 not-italic sm:grid-cols-2; }
+  .campus-directory-contacts > * {
+    @apply flex min-w-0 max-w-full items-start gap-2;
+    overflow-wrap: anywhere;
+  }
+  .campus-directory-contacts svg { @apply mt-0.5 size-4 shrink-0 text-primary; }
+  .campus-social-links { @apply flex flex-wrap gap-2; }
+  .campus-social-links a { @apply inline-flex min-h-11 max-w-full items-center gap-2 rounded-control bg-tile px-3 py-2; overflow-wrap: anywhere; }
+  .campus-social-links svg { @apply size-4 shrink-0; }
+}

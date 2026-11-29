@@ -1,0 +1,172 @@
+@layer components {
+  .student-academics { container: academics / inline-size; }
+  .student-greeting { @apply flex min-w-0 flex-wrap items-center justify-between gap-3; }
+  .student-greeting h1 {
+    @apply mt-1 break-words text-3xl font-bold;
+    letter-spacing: var(--tracking-title);
+  }
+  .student-date-chip {
+    @apply inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted-foreground;
+  }
+  .student-date-chip svg { @apply size-4 shrink-0 text-primary; }
+
+  .student-dashboard-banner {
+    @apply grid min-w-0 items-center gap-2 overflow-hidden rounded-card border border-primary/10 bg-hero px-4 py-3;
+    grid-template-columns: minmax(0, 1fr) minmax(4.25rem, 27%);
+  }
+  .student-banner-title {
+    @apply text-2xl font-bold;
+    color: hsl(var(--brand-deep));
+    letter-spacing: var(--tracking-title);
+  }
+  .student-banner-caption { @apply mt-2 max-w-sm text-sm text-muted-foreground; }
+  .student-book-art { @apply block h-auto w-full justify-self-end; max-width: 18rem; }
+  .student-art-halo { fill: hsl(var(--primary) / .07); }
+  .student-art-orbit { fill: none; stroke: hsl(var(--primary) / .20); }
+  .student-art-orbit-point { fill: hsl(var(--hero)); stroke: hsl(var(--brand-light)); stroke-width: 2; }
+  .student-art-glint, .student-art-bookmark { fill: hsl(var(--brand-light)); }
+  .student-art-book-shadow { fill: hsl(var(--primary) / .18); }
+  .student-art-book-edge { fill: hsl(var(--primary) / .30); }
+  .student-art-paper, .student-art-tag { fill: hsl(var(--card)); }
+  .student-art-binding { fill: hsl(var(--primary) / .50); }
+  .student-art-linework { fill: none; stroke: hsl(var(--primary)); }
+  .student-art-rule { stroke: hsl(var(--brand-light) / .65); }
+  .student-art-tag { stroke: hsl(var(--primary) / .14); }
+
+  .student-metrics, .student-dashboard-panels, .student-attendance-panels { @apply grid min-w-0 gap-4; }
+  .student-metrics .portal-progress { @apply max-w-sm; }
+  .student-attendance-value { @apply flex flex-wrap items-center gap-x-2 gap-y-1; }
+  .student-attendance-value .academic-tag { letter-spacing: normal; }
+  .student-attendance-value [data-status="Needs attention"] { @apply bg-danger-soft text-destructive; }
+  .student-attendance-value [data-status="On track"] { @apply bg-success-soft text-success; }
+  .student-dashboard-panels > section, .student-attendance-panels > section { @apply content-start; }
+  .student-academics .academic-card-heading > div { @apply min-w-0; }
+  .student-academics .portal-progress[data-tone="primary"] { --progress-track: hsl(var(--hero)); }
+  .student-academics .portal-progress::-webkit-progress-value { border-radius: var(--radius-pill); }
+  .student-academics .portal-progress::-moz-progress-bar { border-radius: var(--radius-pill); }
+
+  .student-counts { @apply grid min-w-0 grid-cols-3 gap-2; }
+  .student-counts > div { @apply min-w-0; }
+  .student-counts dt { @apply flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground; }
+  .student-counts svg { @apply size-7 shrink-0 rounded-control bg-success-soft p-1.5 text-success; }
+  .student-counts > :nth-child(2) svg { @apply bg-danger-soft text-destructive; }
+  .student-counts > :nth-child(3) svg { @apply bg-tile text-primary; }
+  .student-counts dd { @apply mt-1.5 break-words text-2xl font-bold tabular-nums; }
+  .student-summary { @apply flex min-w-0 flex-wrap items-center gap-4; }
+  .student-summary .student-counts { flex: 1 1 13rem; }
+  .student-academics .attendance-ring .attendance-ring-track { stroke: hsl(var(--hero)); }
+  .student-academics .attendance-ring[data-low="true"] circle:last-child { stroke: hsl(var(--attendance-low)); }
+  .student-academics .attendance-ring[data-low="true"] .attendance-ring-track { stroke: hsl(var(--attendance-low-track)); }
+  .student-academics .attendance-ring[data-empty="true"],
+  .student-academics .attendance-percent[data-empty="true"] { @apply text-muted-foreground; }
+  .student-academics .attendance-ring[data-empty="true"] .attendance-ring-track { stroke: hsl(var(--muted)); }
+
+  .student-subjects { @apply grid min-w-0 gap-x-8; }
+  .student-subject {
+    @apply grid min-w-0 content-start gap-2 border-t border-border py-4;
+    overflow-wrap: anywhere;
+  }
+  .student-subject:last-child { @apply pb-0; }
+  .student-notices { @apply grid min-w-0; }
+  .student-notices li + li { @apply border-t border-border; }
+  .student-notices a {
+    @apply flex min-h-12 items-center justify-between gap-3 rounded-control px-2 py-2 font-semibold;
+    overflow-wrap: anywhere;
+    transition: background-color var(--transition), color var(--transition);
+  }
+  .student-notices a:hover, .student-notices a:focus-visible { @apply bg-tile text-primary-pressed; }
+  .student-notices a:active { @apply bg-active; }
+  .student-notices svg { @apply size-4 shrink-0 text-primary; }
+
+  .student-timeline { @apply grid min-w-0; }
+  .student-timeline .student-class {
+    @apply relative grid min-w-0 items-start gap-5 pb-5;
+    grid-template-columns: 3rem minmax(0, 1fr);
+  }
+  .student-timeline .student-class:last-child { @apply pb-0; }
+  .student-timeline .student-class::before, .student-timeline .student-class::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 3.3rem;
+    top: .55rem;
+  }
+  .student-timeline .student-class:not(:last-child)::before {
+    width: 1px;
+    bottom: -.55rem;
+    background: hsl(var(--primary) / .25);
+  }
+  .student-timeline .student-class::after {
+    @apply size-2 rounded-full bg-primary;
+    transform: translateX(-3.5px);
+  }
+  .student-class-time { @apply flex items-center gap-1 text-xs font-semibold tabular-nums text-muted-foreground; }
+  .student-timeline .student-class-time { @apply grid justify-items-start gap-0.5; }
+  .student-timeline .student-class-time time:first-child { @apply font-bold text-foreground; }
+  .student-timeline .student-time-divider { @apply sr-only; }
+  .student-class-details { @apply mt-1 flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 text-xs text-muted-foreground; }
+  .student-class-details span {
+    @apply inline-flex min-w-0 max-w-full items-start gap-1;
+    overflow-wrap: anywhere;
+  }
+  .student-class-details svg { @apply mt-0.5 size-3.5 shrink-0; }
+  .student-class-details + .academic-tag { @apply mt-2; }
+  .student-day .academic-date-strip { @apply rounded-control bg-sidebar p-1; }
+  .student-day .academic-date-strip button[aria-pressed="false"] {
+    @apply border-transparent bg-transparent enabled:hover:bg-active;
+  }
+  .student-day .student-timeline { @apply border-t border-border pt-4; }
+
+  .student-week { @apply grid min-w-0 overflow-auto; }
+  .student-week-day { @apply min-w-0; }
+  .student-week-day + .student-week-day { @apply border-t border-border; }
+  .student-week-day[data-today="true"] { @apply bg-sidebar; }
+  .student-week-day > h2 {
+    @apply flex min-h-12 flex-wrap items-center gap-2 border-b border-border bg-background px-4 py-3 font-bold;
+  }
+  .student-week-day[data-today="true"] > h2 { @apply bg-hero text-primary-pressed; }
+  .student-today { @apply rounded-full bg-card px-2 py-0.5 text-eyebrow font-bold text-primary-pressed; }
+  .student-slot-list { @apply grid min-w-0 content-start gap-2; }
+  .student-week-day > .student-slot-list { @apply p-2; }
+  .student-free-slot { display: none; }
+  .student-slot-list .student-class {
+    @apply grid min-w-0 content-start gap-1.5 rounded-control border border-primary/10 bg-tile px-3 py-3;
+  }
+  .student-slot-list .student-class-time { @apply text-primary-pressed; }
+  .student-slot-list .student-class-details { @apply grid items-start; }
+
+  @container academics (min-width: 32rem) {
+    .student-dashboard-banner { @apply gap-4 px-6 py-2; grid-template-columns: minmax(0, 1fr) 34%; }
+    .student-banner-title { font-size: var(--size-3xl); }
+    .student-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .student-subject-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .student-day .student-class > div:last-child { @apply grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3; }
+    .student-day .student-class-details { @apply col-start-1; }
+    .student-day .student-class-details + .academic-tag { @apply col-start-2 row-span-2 row-start-1 mt-0; }
+  }
+  @container academics (min-width: 36rem) {
+    .student-week {
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(10rem, 1fr);
+      grid-template-rows: auto repeat(var(--schedule-times), auto);
+    }
+    .student-week-day { display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; }
+    .student-week-day + .student-week-day { @apply border-l border-t-0 border-border; }
+    .student-week-day > h2 { @apply justify-center; }
+    .student-week-day > :nth-child(n + 3) { @apply border-t border-border; }
+    .student-week-day .student-slot-list:has(> :only-child) { align-content: stretch; }
+    .student-free-slot { display: block; }
+  }
+  @container academics (min-width: 47rem) {
+    .student-dashboard-banner { @apply px-8; }
+    .student-banner-title { font-size: var(--size-4xl); }
+    .student-dashboard-panels { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+    .student-attendance-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .student-metrics { grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)); }
+  }
+  @container academics (min-width: 32rem) and (max-width: 42rem) {
+    .student-metrics { @apply gap-2; }
+    .student-metrics .portal-card { @apply p-4; }
+    .student-metrics .portal-card > :is(dt, dd) { @apply pl-0; }
+    .student-metrics .portal-icon-tile { @apply static mb-2 block p-2.5; }
+  }
+}

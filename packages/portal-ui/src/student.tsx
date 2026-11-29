@@ -4,18 +4,22 @@ import {
   type AcademicStudentAttendance, type AcademicStudentDashboard, type AcademicStudentDay, type AcademicSubjectAttendance,
   type CampusPublication,
 } from "@instiora/shared";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
-  ArrowRight, BellRing, BookOpen, CalendarDays, CalendarCheck, ChartColumn, CircleAlert, ClipboardList, Clock3, House, MapPin, Receipt, UserRound,
+  ArrowRight, BellRing, BookOpen, CalendarDays, CalendarCheck, ChartColumn, Check, ChevronRight,
+  CircleAlert, ClipboardCheck, ClipboardList, House, MapPin, Receipt, UserRound, X,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   formatDate, LoadState, PageHeading, Pagination, TermFilter, useAcademicQuery, useTermPage,
 } from "./academic-ui";
-import { Button, InputField, linkClass, StatusChip } from "./controls";
+import { Button, EmptyState, InputField, linkClass, Metric, StatusChip } from "./controls";
 import { CampusCalendarPage, CampusNoticesPage, CampusSyllabusPage, StudentLeavePage, useCommunicationQuery } from "./communication-pages";
+import { DashboardArt } from "./dashboard-art";
 import { StudentFeesPage } from "./fee-ui";
 import { ProgressBar } from "./primitives";
+import { DataTable } from "./table";
 import type { PortalPage, PortalPageProps } from "./workspace";
 
 const percentFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
@@ -29,10 +33,10 @@ function percentageText(value: number | null) {
 
 function AttendanceCounts({ counts }: { counts: AcademicAttendanceCounts }) {
   return (
-    <dl className="attendance-counts">
-      <div><dt>Attended</dt><dd>{counts.attended}</dd></div>
-      <div><dt>Missed</dt><dd>{counts.missed}</dd></div>
-      <div><dt>Total</dt><dd>{counts.total}</dd></div>
+    <dl className="student-counts">
+      <div><dt><Check aria-hidden="true" />Attended</dt><dd>{counts.attended}</dd></div>
+      <div><dt><X aria-hidden="true" />Missed</dt><dd>{counts.missed}</dd></div>
+      <div><dt><BookOpen aria-hidden="true" />Total</dt><dd>{counts.total}</dd></div>
     </dl>
   );
 }
@@ -51,7 +55,7 @@ function AttendanceProgress({ percentage, label }: { percentage: number | null; 
 
 function AttendanceRing({ percentage }: { percentage: number | null }) {
   return (
-    <div className="attendance-ring" data-low={isBelowAttendanceThreshold(percentage)}>
+    <div className="attendance-ring" data-low={isBelowAttendanceThreshold(percentage)} data-empty={percentage === null}>
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <circle className="attendance-ring-track" cx="60" cy="60" r="54" />
         <circle cx="60" cy="60" r="54" pathLength="100" strokeDasharray={`${percentage ?? 0} 100`} />
@@ -66,13 +70,13 @@ function AttendanceRing({ percentage }: { percentage: number | null }) {
 
 function SubjectAttendance({ subject, showExtra = false }: { subject: AcademicSubjectAttendance; showExtra?: boolean }) {
   return (
-    <li className="attendance-subject">
+    <li className="student-subject">
       <div className="attendance-subject-heading">
         <div className="min-w-0">
           <p className="break-words font-semibold">{subject.subjectName}</p>
           <p className="text-xs text-muted-foreground">{subject.subjectCode}</p>
         </div>
-        <p className="attendance-percent" data-low={isBelowAttendanceThreshold(subject.percentage)}>
+        <p className="attendance-percent" data-low={isBelowAttendanceThreshold(subject.percentage)} data-empty={subject.percentage === null}>
           {percentageText(subject.percentage)}
         </p>
       </div>
@@ -91,33 +95,34 @@ function SubjectAttendance({ subject, showExtra = false }: { subject: AcademicSu
 
 function ClassItem({ slot, status }: { slot: AcademicSlot; status?: AcademicDaySlot["status"] }) {
   return (
-    <li className="academic-class">
-      <div className="academic-class-time">
-        <Clock3 size={14} aria-hidden="true" />
-        <span>{slot.startTime}–{slot.endTime}</span>
+    <li className="student-class">
+      <div className="student-class-time">
+        <time dateTime={slot.startTime}>{slot.startTime}</time>
+        <span className="student-time-divider">–</span>
+        <time dateTime={slot.endTime}>{slot.endTime}</time>
       </div>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <p className="break-words font-semibold">{slot.subjectName}</p>
           {slot.extraDate && <span className="academic-tag">Extra lecture</span>}
         </div>
-        <div className="academic-class-details">
+        <div className="student-class-details">
           <span>{slot.subjectCode}</span>
-          <span><UserRound size={14} aria-hidden="true" />{slot.teacherName}</span>
-          {slot.room && <span><MapPin size={14} aria-hidden="true" />{slot.room}</span>}
+          <span><UserRound aria-hidden="true" />{slot.teacherName}</span>
+          {slot.room && <span><MapPin aria-hidden="true" />{slot.room}</span>}
         </div>
+        {status && <StatusChip status={statusLabels[status]} />}
       </div>
-      {status && <StatusChip status={statusLabels[status]} />}
     </li>
   );
 }
 
 function ClassList({ classes, empty }: { classes: readonly AcademicDaySlot[]; empty: string }) {
   return classes.length ? (
-    <ul className="academic-classes">
+    <ul className="student-timeline">
       {classes.map((slot) => <ClassItem slot={slot} status={slot.status} key={slot.id} />)}
     </ul>
-  ) : <p className="academic-empty">{empty}</p>;
+  ) : <EmptyState icon={CalendarDays}>{empty}</EmptyState>;
 }
 
 function DashboardPage({ user }: PortalPageProps) {
@@ -126,59 +131,79 @@ function DashboardPage({ user }: PortalPageProps) {
   const data = dashboard.data;
 
   return (
-    <div className="academic-page">
-      <header className="student-hero">
+    <div className="academic-page student-academics">
+      <header className="student-greeting">
         <div className="min-w-0">
-          <h1>Student Portal</h1>
-          <p className="break-words">Welcome, {user.displayName}.</p>
+          <p className="portal-eyebrow">Student Portal</p>
+          <h1>Welcome, {user.displayName}. <span aria-hidden="true">👋</span></h1>
         </div>
-        {data && <span><CalendarDays size={18} aria-hidden="true" />{formatDate(data.today, { dateStyle: "full" })}</span>}
+        {data && <span className="student-date-chip"><CalendarDays aria-hidden="true" />
+          <time dateTime={data.today}>{formatDate(data.today, { dateStyle: "full" })}</time>
+        </span>}
       </header>
+      <div className="student-dashboard-banner">
+        <div>
+          <p className="student-banner-title">Small steps.<br /> Bright possibilities.</p>
+          <p className="student-banner-caption">A little consistency goes a long way.</p>
+        </div>
+        <DashboardArt />
+      </div>
       <LoadState busy={dashboard.isPending} error={dashboard.error} onRetry={() => void dashboard.refetch()} label="your dashboard" />
       {data && (
         <>
-          <div className="academic-grid">
+          <dl className="student-metrics">
+            <Metric icon={ClipboardCheck} label="Regular attendance" value={
+              <span className="student-attendance-value">
+                {percentageText(data.summary.percentage)}
+                {data.summary.percentage !== null && (
+                  <StatusChip status={isBelowAttendanceThreshold(data.summary.percentage) ? "Needs attention" : "On track"} />
+                )}
+              </span>
+            } detail={<AttendanceProgress percentage={data.summary.percentage} label="Overall regular attendance" />} />
+            <Metric icon={BookOpen} label="Your subjects" value={data.subjects.total} />
+            <Metric icon={CalendarDays} label="Classes today" value={data.classes.total} />
+          </dl>
+          <div className="student-dashboard-panels">
             <section className="academic-card" aria-labelledby="dashboard-attendance">
               <div className="academic-card-heading">
                 <div><h2 id="dashboard-attendance">Attendance overview</h2><p>{data.term?.name ?? "No current term"}</p></div>
-                <span className="academic-section-icon"><ChartColumn size={21} aria-hidden="true" /></span>
+                <span className="portal-icon-tile"><ChartColumn aria-hidden="true" /></span>
               </div>
-              <div className="attendance-headline">
-                <strong>{percentageText(data.summary.percentage)}</strong><span>Regular attendance</span>
-              </div>
-              <AttendanceProgress percentage={data.summary.percentage} label="Overall regular attendance" />
               <AttendanceCounts counts={data.summary} />
               {data.belowThreshold > 0 && (
                 <p className="academic-warning"><CircleAlert size={17} aria-hidden="true" />
                   {data.belowThreshold} {data.belowThreshold === 1 ? "subject" : "subjects"} below {ATTENDANCE_THRESHOLD}% attendance
                 </p>
               )}
-              {data.subjects.items.length > 0 && (
-                <ul className="attendance-subjects">
+              {data.subjects.items.length ? (
+                <ul className="student-subjects">
                   {data.subjects.items.map((subject) => <SubjectAttendance subject={subject} key={subject.subjectId} />)}
                 </ul>
-              )}
+              ) : <EmptyState icon={BookOpen}>No subject attendance is available for this term.</EmptyState>}
               <Link className={`${linkClass} academic-link`} to="/attendance">View attendance <ArrowRight size={16} aria-hidden="true" /></Link>
             </section>
             <section className="academic-card" aria-labelledby="dashboard-classes">
               <div className="academic-card-heading">
                 <div><h2 id="dashboard-classes">Today’s classes</h2><p>{formatDate(data.date, { dateStyle: "long" })}</p></div>
-                <span className="academic-section-icon"><CalendarCheck size={21} aria-hidden="true" /></span>
+                <span className="portal-icon-tile"><CalendarCheck aria-hidden="true" /></span>
               </div>
               <ClassList classes={data.classes.items} empty="No classes are scheduled today." />
               <Link className={`${linkClass} academic-link`} to="/day">View day attendance <ArrowRight size={16} aria-hidden="true" /></Link>
             </section>
           </div>
           <section className="academic-card" aria-labelledby="dashboard-notices">
-            <h2 id="dashboard-notices">Latest notices</h2>
+            <div className="academic-card-heading">
+              <h2 id="dashboard-notices">Latest notices</h2>
+              <span className="portal-icon-tile"><BellRing aria-hidden="true" /></span>
+            </div>
             <LoadState busy={notices.isPending} error={notices.error} onRetry={() => void notices.refetch()} label="campus notices" />
             {notices.data && (notices.data.items.length ? (
-              <ul className="grid gap-2">
+              <ul className="student-notices">
                 {notices.data.items.map((item) => (
-                  <li key={item.id}><Link className="font-semibold text-primary underline" to={`/notices?publication=${item.id}`}>{item.title}</Link></li>
+                  <li key={item.id}><Link to={`/notices?publication=${item.id}`}>{item.title}<ChevronRight aria-hidden="true" /></Link></li>
                 ))}
               </ul>
-            ) : <p className="academic-empty">No campus notices have been published.</p>)}
+            ) : <EmptyState icon={BellRing}>No campus notices have been published.</EmptyState>)}
             <Link className={`${linkClass} academic-link`} to="/notices">View all notices <ArrowRight size={16} aria-hidden="true" /></Link>
           </section>
         </>
@@ -197,21 +222,21 @@ function AttendancePage({ user }: PortalPageProps) {
   const data = attendance.data;
 
   return (
-    <div className="academic-page">
+    <div className="academic-page student-academics">
       <PageHeading title="Attendance" description="Review regular classes and extra lectures by term."
         action={<TermFilter user={user} termId={termId} term={termId && data?.term?.id === termId ? data.term : undefined}
           onTerm={(term) => setSearch(term ? { termId: term.id } : {})} />} />
       <LoadState busy={attendance.isPending} error={attendance.error} onRetry={() => void attendance.refetch()} label="attendance" />
       {data && (
         <>
-          {!data.term && <p className="academic-empty">There is no current term.</p>}
-          <div className="academic-grid">
+          {!data.term && <EmptyState icon={CalendarDays}>There is no current term.</EmptyState>}
+          <div className="student-attendance-panels">
             <section className="academic-card" aria-labelledby="attendance-regular-heading">
               <div className="academic-card-heading">
                 <div><h2 id="attendance-regular-heading">Regular attendance</h2>{data.term && <p>{data.term.name}</p>}</div>
-                <span className="academic-section-icon"><ChartColumn size={21} aria-hidden="true" /></span>
+                <span className="portal-icon-tile"><ChartColumn aria-hidden="true" /></span>
               </div>
-              <div className="attendance-summary">
+              <div className="student-summary">
                 <AttendanceRing percentage={data.summary.percentage} />
                 <AttendanceCounts counts={data.summary} />
               </div>
@@ -220,10 +245,13 @@ function AttendancePage({ user }: PortalPageProps) {
               )}
             </section>
             <section className="academic-card" aria-labelledby="attendance-extra-heading">
-              <h2 id="attendance-extra-heading">Extra lecture attendance</h2>
+              <div className="academic-card-heading">
+                <h2 id="attendance-extra-heading">Extra lecture attendance</h2>
+                <span className="portal-icon-tile"><BookOpen aria-hidden="true" /></span>
+              </div>
               <div className="attendance-headline"><strong>{percentageText(data.summary.extra.percentage)}</strong></div>
               <AttendanceCounts counts={data.summary.extra} />
-              {!data.summary.extra.total && <p className="text-sm text-muted-foreground">No extra lecture attendance recorded.</p>}
+              {!data.summary.extra.total && <EmptyState icon={BookOpen}>No extra lecture attendance recorded.</EmptyState>}
             </section>
           </div>
           <section className="academic-card" aria-labelledby="attendance-subjects-heading">
@@ -232,10 +260,10 @@ function AttendancePage({ user }: PortalPageProps) {
               {data.belowThreshold > 0 && <StatusChip status="Absent">{data.belowThreshold} below {ATTENDANCE_THRESHOLD}%</StatusChip>}
             </div>
             {data.subjects.items.length ? (
-              <ul className="attendance-subjects">
+              <ul className="student-subjects student-subject-grid">
                 {data.subjects.items.map((subject) => <SubjectAttendance subject={subject} key={subject.subjectId} showExtra />)}
               </ul>
-            ) : <p className="academic-empty">No subject attendance is available for this term.</p>}
+            ) : <EmptyState icon={BookOpen}>No subject attendance is available for this term.</EmptyState>}
             <Pagination result={data.subjects} onPage={(next) =>
               setSearch({ ...(termId ? { termId } : {}), page: String(next) })} label="subjects" />
           </section>
@@ -281,12 +309,12 @@ function DayPage({ user }: PortalPageProps) {
   }
 
   return (
-    <div className="academic-page">
+    <div className="academic-page student-academics">
       <PageHeading title="Day attendance" description="Check the status of each scheduled class." />
-      <section className="academic-card" aria-labelledby="day-schedule-heading">
+      <section className="academic-card student-day" aria-labelledby="day-schedule-heading">
         <div className="academic-card-heading">
           <div><h2 id="day-schedule-heading">Daily schedule</h2>{selected && <p>{formatDate(selected, { dateStyle: "full" })}</p>}</div>
-          <span className="academic-section-icon"><CalendarDays size={21} aria-hidden="true" /></span>
+          <span className="portal-icon-tile"><CalendarDays aria-hidden="true" /></span>
         </div>
         <div className="academic-date-controls">
           <InputField label="Choose date" type="date" min="1900-01-01" max="2200-12-31" value={selected ?? ""}
@@ -316,25 +344,42 @@ function TimetablePage({ user }: PortalPageProps) {
   const timetable = useAcademicQuery<AcademicPage<AcademicSlot>>(user, "slots", { termId: selectedTerm?.id, page }, Boolean(selectedTerm));
   const slots = timetable.data?.items ?? [];
   const extra = slots.filter((slot): slot is AcademicSlot & { extraDate: string } => Boolean(slot.extraDate));
+  const days = weekdayNames.map((name, index) => ({
+    name,
+    weekday: index + 1,
+    classes: slots.filter((slot) => slot.weekday === index + 1 && !slot.extraDate),
+  })).filter((day) => day.classes.length);
+  const startTimes = [...new Set(days.flatMap(({ classes }) => classes.map((slot) => slot.startTime)))].sort();
+  const today = selectedTerm?.id === current.data?.term?.id ? current.data?.today : undefined;
+  const weekdayToday = today ? new Date(`${today}T00:00:00Z`).getUTCDay() || 7 : undefined;
 
   return (
-    <div className="academic-page">
+    <div className="academic-page student-academics">
       <PageHeading title="Timetable" description={selectedTerm?.name} action={<TermFilter user={user} term={term} onTerm={selectTerm} />} />
       {!term && <LoadState busy={current.isPending} error={current.error} onRetry={() => void current.refetch()} label="the current term" />}
-      {current.data && !selectedTerm && <p className="academic-empty">There is no current term.</p>}
+      {current.data && !selectedTerm && <EmptyState icon={CalendarDays}>There is no current term.</EmptyState>}
       {selectedTerm && <LoadState busy={timetable.isPending} error={timetable.error} onRetry={() => void timetable.refetch()} label="your timetable" />}
       {timetable.data && (
         <>
-          {!slots.length && <p className="academic-empty">No classes are scheduled for this term.</p>}
-          {weekdayNames.map((name, index) => {
-            const classes = slots.filter(({ weekday, extraDate }) => weekday === index + 1 && !extraDate);
-            return classes.length ? (
-              <section className="academic-card" key={name} aria-label={name}>
-                <h2>{name}</h2>
-                <ul className="academic-classes">{classes.map((slot) => <ClassItem key={slot.id} slot={slot} />)}</ul>
-              </section>
-            ) : null;
-          })}
+          {!slots.length && <EmptyState icon={CalendarDays}>No classes are scheduled for this term.</EmptyState>}
+          {days.length > 0 && (
+            <div className="portal-card student-week" role="region" aria-label="Weekly timetable" tabIndex={0}
+              style={{ "--schedule-times": startTimes.length } as CSSProperties}>
+              {days.map(({ name, weekday, classes }) => (
+                <section className="student-week-day" key={name} aria-label={name} data-today={weekday === weekdayToday}>
+                  <h2>{name}{weekday === weekdayToday && <span className="student-today">Today</span>}</h2>
+                  {startTimes.map((time) => {
+                    const matches = classes.filter((slot) => slot.startTime === time);
+                    return matches.length ? (
+                      <ul key={time} className="student-slot-list">
+                        {matches.map((slot) => <ClassItem key={slot.id} slot={slot} />)}
+                      </ul>
+                    ) : <div key={time} className="student-free-slot" aria-hidden="true" />;
+                  })}
+                </section>
+              ))}
+            </div>
+          )}
           {extra.length > 0 && (
             <section className="academic-card" aria-labelledby="timetable-extra-heading">
               <h2 id="timetable-extra-heading">Extra lectures</h2>
@@ -342,7 +387,7 @@ function TimetablePage({ user }: PortalPageProps) {
                 {extra.map((slot) => (
                   <li key={slot.id}>
                     <p className="mb-1 text-sm font-medium">{formatDate(slot.extraDate, { dateStyle: "full" })}</p>
-                    <ul className="academic-classes"><ClassItem slot={slot} /></ul>
+                    <ul className="student-slot-list"><ClassItem slot={slot} /></ul>
                   </li>
                 ))}
               </ul>
@@ -355,33 +400,25 @@ function TimetablePage({ user }: PortalPageProps) {
   );
 }
 
+const markColumns: ColumnDef<AcademicMark>[] = [
+  { accessorKey: "title", header: "Assessment" },
+  { accessorKey: "subjectName", header: "Subject", cell: ({ row: { original } }) => <>{original.subjectName}<span>{original.subjectCode}</span></> },
+  { accessorKey: "assessedOn", header: "Date", cell: ({ row }) => formatDate(row.original.assessedOn) },
+  { accessorKey: "score", header: "Marks", cell: ({ row: { original } }) => <>{original.score} / {original.maxScore}</> },
+];
+
 function MarksPage({ user }: PortalPageProps) {
   const { term, selectTerm, page, setPage } = useTermPage();
   const marks = useAcademicQuery<AcademicPage<AcademicMark>>(user, "student/marks", { termId: term?.id, page });
   return (
-    <div className="academic-page">
+    <div className="academic-page student-academics">
       <PageHeading title="Marks" description="Review your marks by term." action={<TermFilter user={user} term={term} onTerm={selectTerm} />} />
       <LoadState busy={marks.isPending} error={marks.error} onRetry={() => void marks.refetch()} label="marks" />
       {marks.data && (
         <section className="academic-card" aria-labelledby="marks-heading">
           <h2 id="marks-heading">Assessment marks</h2>
-          {marks.data.items.length ? (
-            <div className="academic-table-scroll" tabIndex={0} role="region" aria-labelledby="marks-heading">
-              <table className="academic-table">
-                <thead><tr><th scope="col">Assessment</th><th scope="col">Subject</th><th scope="col">Date</th><th scope="col">Marks</th></tr></thead>
-                <tbody>
-                  {marks.data.items.map((mark) => (
-                    <tr key={mark.id}>
-                      <th scope="row">{mark.title}</th>
-                      <td>{mark.subjectName}<span>{mark.subjectCode}</span></td>
-                      <td>{formatDate(mark.assessedOn)}</td>
-                      <td>{mark.score} / {mark.maxScore}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <p className="academic-empty">No marks have been published for this term.</p>}
+          <DataTable items={marks.data.items} columns={markColumns} label="Assessment marks" rowHeaderColumn="title"
+            getRowId={(mark) => mark.id} empty="No marks have been published for this term." />
           <Pagination result={marks.data} onPage={setPage} label="marks" />
         </section>
       )}

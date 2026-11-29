@@ -1,7 +1,7 @@
 import { qrScanSchema } from "@instiora/shared";
 import jsQR from "jsqr";
 import { useEffect, useRef, useState } from "react";
-import { StatusNotice } from "./controls";
+import { ScanLine } from "lucide-react";
 
 function cameraError(error: unknown) {
   if (error instanceof DOMException) {
@@ -95,10 +95,13 @@ export default function CameraScanner({ onDecode, onError }: {
   }, [onDecode, onError]);
 
   return (
-    <div className="grid gap-3">
-      <StatusNotice>{ready ? "Center the attendance code in the camera preview." : "Waiting for camera access…"}</StatusNotice>
+    <div className="student-qr-camera" data-ready={ready}>
+      <div className="student-qr-camera-status" role="status">
+        {!ready && <span className="student-qr-symbol" aria-hidden="true"><ScanLine /></span>}
+        {ready ? "Center the attendance code in the camera preview." : "Waiting for camera access…"}
+      </div>
       <video ref={videoRef} autoPlay playsInline muted aria-label="Camera preview"
-        className={ready ? "aspect-video w-full max-w-xl rounded-lg bg-black object-contain" : "hidden"} />
+        hidden={!ready} />
     </div>
   );
 }
