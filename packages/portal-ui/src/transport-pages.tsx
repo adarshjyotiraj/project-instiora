@@ -5,7 +5,7 @@ import { BusFront } from "lucide-react";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { LoadState, PageHeading } from "./academic-ui";
 import { ApiError } from "./auth-api";
-import { Button, ErrorNotice, InputField, StatusNotice } from "./controls";
+import { Button, EmptyState, ErrorNotice, InputField, StatusNotice } from "./controls";
 import { TransportRoutes, TransportVehicles } from "./transport-catalogue";
 import { TransportFormActions, TransportList, TransportRecordPicker, useTransportQuery, useTransportWrite } from "./transport-ui";
 import type { PortalPage, PortalPageProps } from "./workspace";
@@ -14,17 +14,17 @@ function StudentTransportPage({ user }: { user: AuthUser }) {
   const query = useTransportQuery<StudentTransport>(user, "me");
   const result = query.data;
   if (query.error instanceof ApiError && query.error.details?.code === "CAMPUS_MODULE_DISABLED") {
-    return <StatusNotice>Transport is currently unavailable.</StatusNotice>;
+    return <EmptyState icon={BusFront}>Transport is currently unavailable.</EmptyState>;
   }
   return (
     <>
       <LoadState busy={query.isPending} error={query.error} label="transport details" onRetry={() => void query.refetch()} />
       {result?.status === "inactive" && <ErrorNotice>Your transport service is inactive. Contact the institute to request access.</ErrorNotice>}
-      {result?.status === "unassigned" && <StatusNotice>A pickup stop has yet to be assigned.</StatusNotice>}
+      {result?.status === "unassigned" && <EmptyState icon={BusFront}>A pickup stop has yet to be assigned.</EmptyState>}
       {result?.status === "active" && (
-        <article className="academic-card max-w-2xl">
-          <h2 className="text-xl font-semibold">{result.route.name}</h2>
-          <dl className="grid gap-4 sm:grid-cols-2">
+        <article className="academic-card transport-assignment">
+          <h2 className="service-title"><span className="portal-icon-tile"><BusFront aria-hidden="true" /></span>{result.route.name}</h2>
+          <dl className="academic-details transport-details">
             <div><dt className="text-sm text-muted-foreground">Pickup stop</dt><dd className="font-medium">{result.stop.name}</dd></div>
             <div><dt className="text-sm text-muted-foreground">Pickup time</dt><dd><time dateTime={result.stop.pickupTime}>{result.stop.pickupTime}</time></dd></div>
             <div><dt className="text-sm text-muted-foreground">Vehicle</dt><dd>{result.vehicle.label} · {result.vehicle.registrationNo}</dd></div>

@@ -4,14 +4,15 @@ import {
   type LearningAttachment, type LearningMaterial,
 } from "@instiora/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { GraduationCap } from "lucide-react";
+import { BookOpen, BookOpenCheck, CalendarDays, ChevronDown, ChevronRight, ClipboardList, Download, FolderOpen, GraduationCap, Layers, Search } from "lucide-react";
 import { Suspense, lazy, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { formatDate, LoadState, PageHeading, Pagination } from "./academic-ui";
 import { errorMessage } from "./auth-api";
-import { Button, ErrorNotice, InputField, linkClass, StatusNotice } from "./controls";
+import { Button, EmptyState, ErrorNotice, InputField, linkClass, StatusNotice } from "./controls";
 import { learningKey, learningRequest, saveLearningFiles, useLearningQuery, usePendingLearning } from "./learning-api";
 import type { PortalPageProps } from "./workspace";
+import "./student-learning.css";
 
 const AssignmentDetails = lazy(() => import("./learning-assignment"));
 const screens = {
@@ -20,6 +21,7 @@ const screens = {
   "lesson-plans": { label: "Lesson plans", singular: "lesson plan", kind: "lesson_plan", schema: learningLessonPlanWriteSchema },
   content: { label: "LMS content", singular: "LMS content", kind: "lms_content", schema: learningContentWriteSchema },
 } as const;
+const resourceIcons = { assignments: ClipboardList, materials: FolderOpen, "lesson-plans": BookOpenCheck, content: Layers };
 
 type Screen = keyof typeof screens;
 type Resource = LearningAssignment | LearningLessonPlan | LearningContent | LearningMaterial;
@@ -75,6 +77,7 @@ export function LearningDownloads({ user, path, attachments }: {
     <ul className="flex flex-wrap gap-2" aria-label="Attachments">
       {attachments.map(({ id, filename }) => (
         <li key={id}><Button variant="outline" disabled={download.isPending} onClick={() => { setPendingId(id); download.mutate(id); }}>
+          {user.role === "student" && <Download className="size-4 shrink-0" aria-hidden="true" />}
           {download.isPending && pendingId === id ? "Preparing download…" : `Download ${filename}`}
         </Button></li>
       ))}
@@ -181,6 +184,39 @@ function ResourceForm({ user, screen, item, close }: {
   </section>;
 }
 
+function ResourceDetails({ user, screen, item }: { user: AuthUser; screen: Screen; item: Resource }) {
+  const student = user.role === "student";
+  const meta = student ? "student-resource-meta" : undefined;
+  return <>
+    {"dueOn" in item && <p className={meta}>{student && <CalendarDays aria-hidden="true" />}Due {formatDate(item.dueOn)} · {item.maxScore} points</p>}
+    {"plannedOn" in item && <p className={meta}>{student && <CalendarDays aria-hidden="true" />}{formatDate(item.plannedOn)}</p>}
+    {"module" in item && <p className={meta}>{student && <Layers aria-hidden="true" />}{item.module}</p>}
+    {item.body && <p className="whitespace-pre-wrap break-words">{item.body}</p>}
+    <LearningDownloads user={user} path={`${screen}/${item.id}`} attachments={item.attachments} />
+  </>;
+}
+
+function StudentResourceCard({ user, screen, item }: { user: AuthUser; screen: Screen; item: Resource }) {
+  const Icon = resourceIcons[screen];
+  const heading = <>
+    <span className="portal-icon-tile"><Icon aria-hidden="true" /></span>
+    <span className="student-resource-title">{item.title}</span>
+  </>;
+  const details = <div className="student-resource-details">
+    <p className="text-muted-foreground">{item.subjectName} · {item.batchName} · {item.termName}</p>
+    <ResourceDetails user={user} screen={screen} item={item} />
+  </div>;
+  return <article className="academic-card student-resource">
+    {screen === "assignments" ? <>
+      <h2><Link className="student-resource-action" to={`?assignment=${item.id}`}>{heading}<ChevronRight aria-hidden="true" /></Link></h2>
+      {details}
+    </> : <details open>
+      <summary><h2 className="student-resource-action">{heading}<ChevronDown aria-hidden="true" /></h2></summary>
+      {details}
+    </details>}
+  </article>;
+}
+
 function LearningList({ user, screen }: { user: AuthUser; screen: Screen }) {
   const config = screens[screen];
   const [page, setPage] = useState(1);
@@ -192,9 +228,12 @@ function LearningList({ user, screen }: { user: AuthUser; screen: Screen }) {
   const list = useLearningQuery<AcademicPage<Resource>>(user, `${screen}?${query}`);
 
   return <>
-    <div className="flex flex-wrap items-end gap-3">
-      <InputField label={screen === "assignments" ? "Search assignments" : `Search ${config.label.toLowerCase()}`} type="search"
-        value={search} maxLength={120} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+    <div className={user.role === "student" ? "student-learning-filters" : "flex flex-wrap items-end gap-3"}>
+      <div className={user.role === "student" ? "student-learning-search" : undefined}>
+        {user.role === "student" && <Search aria-hidden="true" />}
+        <InputField label={screen === "assignments" ? "Search assignments" : `Search ${config.label.toLowerCase()}`} type="search"
+          value={search} maxLength={120} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+      </div>
       {(screen === "assignments" || screen === "lesson-plans") &&
         <InputField type="month" label={screen === "assignments" ? "Due month" : "Planned month"} value={month}
           onChange={(event) => { setMonth(event.target.value); setPage(1); }} />}
@@ -204,8 +243,10 @@ function LearningList({ user, screen }: { user: AuthUser; screen: Screen }) {
       item={editing === "new" ? undefined : editing} close={() => setEditing(undefined)} />}
     <LoadState busy={list.isPending} error={list.error} onRetry={() => void list.refetch()} label={config.label.toLowerCase()} />
     {list.data && <>
-        {!list.data.items.length && <p className="academic-empty">Nothing matches your filters.</p>}
-      {list.data.items.map((item) => (
+      {!list.data.items.length && <EmptyState icon={BookOpen}>Nothing matches your filters.</EmptyState>}
+      {list.data.items.map((item) => user.role === "student"
+        ? <StudentResourceCard key={item.id} user={user} screen={screen} item={item} />
+        : (
         <article className="academic-card" key={item.id}>
           <div className="academic-card-heading">
             <div>
@@ -214,11 +255,7 @@ function LearningList({ user, screen }: { user: AuthUser; screen: Screen }) {
             </div>
             {canWrite && <Button variant="outline" aria-label={`Edit ${item.title}`} onClick={() => setEditing(item)}>Edit</Button>}
           </div>
-          {"dueOn" in item && <p>Due {formatDate(item.dueOn)} · {item.maxScore} points</p>}
-          {"plannedOn" in item && <p>{formatDate(item.plannedOn)}</p>}
-          {"module" in item && <p>{item.module}</p>}
-          {item.body && <p className="whitespace-pre-wrap break-words">{item.body}</p>}
-          <LearningDownloads user={user} path={`${screen}/${item.id}`} attachments={item.attachments} />
+          <ResourceDetails user={user} screen={screen} item={item} />
         </article>
       ))}
       <Pagination result={list.data} onPage={setPage} label={config.label.toLowerCase()} />
@@ -255,14 +292,15 @@ function LearningPage({ user }: PortalPageProps) {
   const screen = Object.hasOwn(screens, view) ? view as Screen : "assignments";
   let content: ReactNode = <LearningList key={screen} user={user} screen={screen} />;
   if (view === "pending" && canGrade) content = <PendingList user={user} />;
-  if (assignment) content = <Suspense fallback={<StatusNotice>Loading assignment…</StatusNotice>}>
+  if (assignment) content = <Suspense fallback={<StatusNotice loading>Loading assignment…</StatusNotice>}>
     <AssignmentDetails key={`${assignment}:${submission}`} user={user} assignmentId={assignment} submissionId={submission} />
   </Suspense>;
   return <div className="academic-page">
     <PageHeading title="Learning" />
-    <nav aria-label="Learning sections" className="flex flex-wrap gap-x-5 gap-y-3">
+    <nav aria-label="Learning sections" className={user.role === "student" ? "portal-tabs student-learning-nav" : "flex flex-wrap gap-x-5 gap-y-3"}>
       {Object.entries(screens).map(([key, { label }]) => (
-        <Link key={key} className={linkClass} aria-current={!assignment && key === view ? "page" : undefined}
+        <Link key={key} className={user.role === "student" ? "portal-tab" : linkClass}
+          data-state={user.role === "student" && key === view ? "active" : undefined} aria-current={!assignment && key === view ? "page" : undefined}
           to={key === "assignments" ? "/learning" : `?view=${key}`}>{label}</Link>
       ))}
       {canGrade && <Link className={linkClass} aria-current={view === "pending" ? "page" : undefined}

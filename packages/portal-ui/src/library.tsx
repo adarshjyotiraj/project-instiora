@@ -4,12 +4,12 @@ import {
   type LibraryBook, type LibraryBookStatus, type LibraryBookWrite, type LibraryReservation, type LibraryReservationAction,
 } from "@instiora/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LibraryBig } from "lucide-react";
+import { BookMarked, BookOpen, LibraryBig, Search } from "lucide-react";
 import { useState } from "react";
 import { LoadState, PageHeading, Pagination } from "./academic-ui";
 import { academicRequest, ApiError, errorMessage } from "./auth-api";
 import { CampusSelect } from "./communication-pages";
-import { Button, ErrorNotice, InputField, StatusNotice } from "./controls";
+import { Button, EmptyState, ErrorNotice, InputField, StatusChip, StatusNotice } from "./controls";
 import type { PortalPage, PortalPageProps } from "./workspace";
 
 const libraryKey = (user: AuthUser) => ["portal", user.id, "library"];
@@ -40,7 +40,7 @@ function useLibraryWrite(user: AuthUser) {
 }
 
 function LibraryAvailability({ error }: { error: ApiError }) {
-  if (error.details?.code === "CAMPUS_MODULE_DISABLED") return <StatusNotice>The library is currently unavailable.</StatusNotice>;
+  if (error.details?.code === "CAMPUS_MODULE_DISABLED") return <EmptyState icon={LibraryBig}>The library is currently unavailable.</EmptyState>;
   return <ErrorNotice>Your library service is inactive. Contact the library for help.</ErrorNotice>;
 }
 
@@ -59,7 +59,7 @@ function LibrarySearch({ label, onSearch }: { label: string; onSearch: (value: s
       }}
     >
       <InputField label={label} name="q" type="search" maxLength={librarySearchLimit} />
-      <Button type="submit" className="min-h-12" variant="outline">Search</Button>
+      <Button type="submit" className="min-h-12" variant="outline"><Search aria-hidden="true" className="size-4" />Search</Button>
     </form>
   );
 }
@@ -115,7 +115,7 @@ function LibraryReservations({ user }: { user: AuthUser }) {
     });
   };
   return (
-    <section className="grid gap-4" aria-labelledby="library-reservations">
+    <section className="library-section grid gap-4" aria-labelledby="library-reservations">
       <h2 id="library-reservations" className="text-xl font-semibold">{own ? "My reservations" : "Reservations"}</h2>
       {isAvailabilityError(reservations.error) ? <LibraryAvailability error={reservations.error} /> : <>
         <div className="flex flex-wrap items-end gap-3">
@@ -128,15 +128,15 @@ function LibraryReservations({ user }: { user: AuthUser }) {
         {notice && <StatusNotice>{notice}</StatusNotice>}
         {write.error && <ErrorNotice>{errorMessage(write.error, "Could not update the reservation.")}</ErrorNotice>}
         <LoadState busy={reservations.isPending} error={reservations.error} onRetry={() => void reservations.refetch()} label="library reservations" />
-        {reservations.data?.items.length === 0 && <StatusNotice>No reservations match your filters.</StatusNotice>}
+        {reservations.data?.items.length === 0 && <EmptyState icon={BookMarked}>No reservations match your filters.</EmptyState>}
         {Boolean(reservations.data?.items.length) && (
           <ul className="academic-grid" aria-label={own ? "My library reservations" : "Library reservations"}>
             {reservations.data?.items.map((item) => (
               <li key={item.id} className="academic-card">
-                <h3 className="break-words font-semibold">{item.bookTitle}</h3>
+                <h3 className="service-title break-words font-semibold">{own && <span className="portal-icon-tile"><BookMarked aria-hidden="true" /></span>}{item.bookTitle}</h3>
                 <p className="break-words text-sm text-muted-foreground">{item.catalogCode}</p>
                 {!own && <p className="break-words text-sm">{item.studentName}</p>}
-                <p className="text-sm font-medium">{reservationLabels[item.status]}</p>
+                <StatusChip status={reservationLabels[item.status]} />
                 <time className="text-sm text-muted-foreground" dateTime={item.createdAt}>
                   {new Date(item.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" })}
                 </time>
@@ -195,7 +195,7 @@ function LibraryPage({ user }: PortalPageProps) {
       <PageHeading title="Library" />
       {isAvailabilityError(books.error) ? <LibraryAvailability error={books.error} /> : (
         <>
-          <section className="grid gap-4" aria-labelledby="library-catalog">
+          <section className="library-section grid gap-4" aria-labelledby="library-catalog">
             <header className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="library-catalog" className="text-xl font-semibold">Catalog</h2>
               {manage && books.data && !editor && <Button disabled={write.isPending} onClick={() => openEditor("new")}>Add book</Button>}
@@ -215,15 +215,15 @@ function LibraryPage({ user }: PortalPageProps) {
             {notice && <StatusNotice>{notice}</StatusNotice>}
             {!editor && write.error && <ErrorNotice>{errorMessage(write.error, "Could not update the catalog.")}</ErrorNotice>}
             <LoadState busy={books.isPending} error={books.error} onRetry={() => void books.refetch()} label="the library catalog" />
-            {books.data?.items.length === 0 && <StatusNotice>{query || status !== "active" ? "No books match your filters." : "There are no books in the catalog yet."}</StatusNotice>}
+            {books.data?.items.length === 0 && <EmptyState icon={LibraryBig}>{query || status !== "active" ? "No books match your filters." : "There are no books in the catalog yet."}</EmptyState>}
             {Boolean(books.data?.items.length) && (
               <ul className="academic-grid" aria-label="Catalog results">
                 {books.data?.items.map((book) => (
                   <li key={book.id} className="academic-card">
-                    <h3 className="break-words font-semibold">{book.title}</h3>
+                    <h3 className="service-title break-words font-semibold">{!manage && <span className="portal-icon-tile"><BookOpen aria-hidden="true" /></span>}{book.title}</h3>
                     <p className="break-words text-sm">{book.author}</p>
                     <p className="break-words text-sm text-muted-foreground">{book.catalogCode}{book.shelfLocation && ` · ${book.shelfLocation}`}</p>
-                    <p className="text-sm font-medium">{book.archived ? "Archived" : `${book.availableCopies} of ${book.totalCopies} copies available`}</p>
+                    <p className="library-copies text-sm font-medium">{book.archived ? "Archived" : `${book.availableCopies} of ${book.totalCopies} copies available`}</p>
                     <div className="flex flex-wrap gap-2">
                       {manage ? (
                         <>

@@ -3,10 +3,11 @@ import {
   type AcademicPage, type AuthUser, type LearningAssignment, type LearningSubmission,
 } from "@instiora/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { CalendarDays, CheckCheck, ClipboardList, NotebookPen, Send } from "lucide-react";
+import { useId, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { formatDate, LoadState, Pagination } from "./academic-ui";
-import { Button, ErrorNotice, InputField, linkClass, StatusNotice } from "./controls";
+import { Button, ErrorNotice, InputField, linkClass, StatusNotice, TextAreaField } from "./controls";
 import { learningKey, learningRequest, saveLearningFiles, useLearningQuery } from "./learning-api";
 import { LearningDownloads, LearningFiles, LearningText, selectedFiles, writeError } from "./learning-pages";
 
@@ -17,6 +18,7 @@ function SubmissionForm({ user, assignment }: { user: AuthUser; assignment: Lear
   const [removed, setRemoved] = useState<string[]>([]);
   const retained = attachments.map(({ id }) => id).filter((id) => !removed.includes(id));
   const [validation, setValidation] = useState("");
+  const validationId = useId();
   const save = useMutation({
     mutationFn: async ({ body, files }: { body: string; files: File[] }) => {
       const { id, termId, batchId, subjectId } = assignment;
@@ -51,31 +53,32 @@ function SubmissionForm({ user, assignment }: { user: AuthUser; assignment: Lear
   }
 
   return <form onSubmit={submit}>
-    <fieldset className="grid max-w-xl gap-4" disabled={save.isPending}>
-      <LearningText label="Your work" name="body" value={submitted?.body} />
+    <fieldset className="student-submission-fields" disabled={save.isPending} aria-label="Your submission"
+      aria-describedby={validation ? validationId : undefined}>
+      <TextAreaField label="Your work" name="body" defaultValue={submitted?.body} maxLength={8000} />
       <LearningFiles attachments={attachments} retained={retained} onRetain={(ids) => {
         save.reset();
         setRemoved(attachments.map(({ id }) => id).filter((id) => !ids.includes(id)));
       }} />
-      {validation && <ErrorNotice>{validation}</ErrorNotice>}
+      {validation && <div id={validationId}><ErrorNotice>{validation}</ErrorNotice></div>}
       {save.isError && <ErrorNotice>{writeError(save.error, "Your submission could not be saved.")}</ErrorNotice>}
       {save.isSuccess && <StatusNotice>Submission saved.</StatusNotice>}
-      <Button type="submit" className="w-fit">{save.isPending ? "Saving…" : "Save submission"}</Button>
+      <Button type="submit" className="w-fit"><Send className="size-4" aria-hidden="true" />{save.isPending ? "Saving…" : "Save submission"}</Button>
     </fieldset>
   </form>;
 }
 
 function StudentSubmission({ user, assignment }: { user: AuthUser; assignment: LearningAssignment }) {
   const submitted = assignment.submission;
-  return <section className="academic-card">
-    <h2>Your submission</h2>
+  return <section className="academic-card student-submission">
+    <h2 className="student-learning-heading"><span className="portal-icon-tile"><NotebookPen aria-hidden="true" /></span>Your submission</h2>
     {submitted && <>
-      <p>Submitted {new Date(submitted.submittedAt).toLocaleString()}{submitted.late ? " · Late" : ""}</p>
+      <p className="student-resource-meta"><CheckCheck aria-hidden="true" />Submitted {new Date(submitted.submittedAt).toLocaleString()}{submitted.late ? " · Late" : ""}</p>
       <LearningDownloads user={user} path={`assignments/${assignment.id}/submissions/${submitted.id}`} attachments={submitted.attachments} />
     </>}
     {submitted?.grade ? <>
       <p className="whitespace-pre-wrap break-words">{submitted.body}</p>
-      <p className="font-semibold">{submitted.grade.score} / {assignment.maxScore}</p>
+      <p className="student-grade">{submitted.grade.score} / {assignment.maxScore}</p>
       {submitted.grade.feedback && <p className="whitespace-pre-wrap break-words">{submitted.grade.feedback}</p>}
     </> : <SubmissionForm user={user} assignment={assignment} />}
   </section>;
@@ -170,8 +173,12 @@ export default function AssignmentDetails({ user, assignmentId, submissionId }: 
     <LoadState busy={assignment.isPending} error={assignment.error} onRetry={() => void assignment.refetch()} label="assignment" />
     {item && <>
       <article className="academic-card">
-        <h2>{item.title}</h2>
-        <p>{item.subjectName} · Due {formatDate(item.dueOn)} · {item.maxScore} points</p>
+        <h2 className={user.role === "student" ? "student-learning-heading" : undefined}>
+          {user.role === "student" && <span className="portal-icon-tile"><ClipboardList aria-hidden="true" /></span>}{item.title}
+        </h2>
+        <p className={user.role === "student" ? "student-resource-meta" : undefined}>
+          {user.role === "student" && <CalendarDays aria-hidden="true" />}{item.subjectName} · Due {formatDate(item.dueOn)} · {item.maxScore} points
+        </p>
         {item.body && <p className="whitespace-pre-wrap break-words">{item.body}</p>}
         <LearningDownloads user={user} path={path} attachments={item.attachments} />
       </article>

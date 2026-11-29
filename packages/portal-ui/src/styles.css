@@ -3,6 +3,7 @@
 @import "./entry.css";
 @import "./workspace.css";
 @import "./overlays.css";
+@import "./student-campus.css";
 
 @tailwind base;
 @tailwind components;
