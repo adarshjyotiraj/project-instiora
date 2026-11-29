@@ -1,9 +1,10 @@
 import { grievanceStatuses, type AcademicPage, type AuthUser, type GrievanceDetail, type GrievanceStatus, type GrievanceSummary, type SupportActor } from "@instiora/shared";
+import { ChevronRight, LifeBuoy, Plus } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { LoadState, PageHeading, Pagination } from "./academic-ui";
 import { ApiError, errorMessage } from "./auth-api";
-import { Button, ErrorNotice, linkClass, StatusChip } from "./controls";
+import { Button, EmptyState, ErrorNotice, linkClass, StatusChip } from "./controls";
 import { SupportDirectory, SupportTime, ThreadBody, ThreadForm, ThreadReplies, supportRequest, useSupportMutation, useSupportQuery } from "./support-ui";
 import type { PortalPageProps } from "./workspace";
 
@@ -36,19 +37,22 @@ function GrievanceList({ user }: { user: AuthUser }) {
       <LoadState busy={grievances.isPending} error={grievances.error} onRetry={() => void grievances.refetch()} label="grievances" />
       {result && (
         <>
-          {result.items.length === 0 ? <p className="academic-empty">No grievances match this view.</p> : (
+          {result.items.length === 0 ? <EmptyState icon={LifeBuoy}>No grievances match this view.</EmptyState> : (
             <ul className="divide-y divide-border">
               {result.items.map(({ id, subject, status, student, assignedTeacher, updatedAt }) => (
-                <li className="grid gap-1 py-3" key={id}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Link className={`${linkClass} break-words`} to={`/help-desk?ticket=${id}`}>{subject}</Link>
-                    <StatusChip status={statusNames[status]} />
+                <li className="service-list-row flex items-start gap-3 py-3" key={id}>
+                  <span className="portal-icon-tile"><LifeBuoy aria-hidden="true" /></span>
+                  <div className="grid min-w-0 flex-1 gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Link className={`${linkClass} break-words`} to={`/help-desk?ticket=${id}`}>{subject}<ChevronRight className="service-chevron" aria-hidden="true" /></Link>
+                      <StatusChip status={statusNames[status]} />
+                    </div>
+                    <p className="break-words text-sm text-muted-foreground">
+                      {user.role !== "student" && <span>{student.displayName} · </span>}
+                      {assignedTeacher ? `Assigned to ${assignedTeacher.displayName}` : "Unassigned"}
+                    </p>
+                    <SupportTime value={updatedAt} />
                   </div>
-                  <p className="break-words text-sm text-muted-foreground">
-                    {user.role !== "student" && <span>{student.displayName} · </span>}
-                    {assignedTeacher ? `Assigned to ${assignedTeacher.displayName}` : "Unassigned"}
-                  </p>
-                  <SupportTime value={updatedAt} />
                 </li>
               ))}
             </ul>
@@ -65,7 +69,7 @@ function NewGrievance({ user }: { user: AuthUser }) {
   const create = useSupportMutation(user, (body: { subject: string; body: string }) => supportRequest<GrievanceSummary>(user, "/grievances", { method: "POST", body }));
 
   return (
-    <section className="academic-card" aria-label="New grievance">
+    <section className="academic-card service-form" aria-label="New grievance">
       <ThreadForm busy={create.isPending} error={create.error} submitLabel="Submit grievance" onCancel={() => void navigate("/help-desk")}
         onSubmit={(body) => create.mutate(body, { onSuccess: ({ id }) => void navigate(`/help-desk?ticket=${id}`, { replace: true }) })} />
     </section>
@@ -152,7 +156,7 @@ export function HelpDesk({ user }: PortalPageProps) {
       <PageHeading title={creating ? "New grievance" : "Help desk"} action={ticket ? (
         <Link to="/help-desk" className="academic-link">All grievances</Link>
       ) : user.role === "student" && !creating ? (
-        <Link className="academic-link" to="/help-desk?view=new">New grievance</Link>
+        <Link className="academic-link service-compose" to="/help-desk?view=new"><Plus aria-hidden="true" className="size-4" />New grievance</Link>
       ) : undefined} />
       {creating ? <NewGrievance user={user} /> : ticket ? <GrievanceThread key={ticket} user={user} id={ticket} /> : <GrievanceList user={user} />}
     </div>

@@ -1,0 +1,60 @@
+@layer components {
+  .service-title { @apply flex min-w-0 items-center gap-3; }
+  .service-chevron { @apply ml-1 inline-block size-4 align-text-bottom text-primary; }
+  .fee-totals svg { @apply size-4 shrink-0; }
+  .fee-totals dt { @apply flex items-center gap-2; }
+
+  [data-portal="student"] .fee-summary { @apply items-stretch; }
+  [data-portal="student"] .fee-summary > section { @apply content-start; }
+  [data-portal="student"] .fee-totals {
+    @apply grid gap-2;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  }
+  [data-portal="student"] .fee-totals > div { @apply rounded-control bg-tile p-3 text-primary-pressed; }
+  [data-portal="student"] .fee-totals > div:nth-child(2) { @apply bg-success-soft text-success; }
+  [data-portal="student"] .fee-totals > div:nth-child(3) { @apply bg-warning-soft text-warning; }
+  [data-portal="student"] .fee-totals dt { @apply font-semibold text-current; }
+  [data-portal="student"] .fee-totals dd { @apply mt-2 text-lg font-bold tabular-nums tracking-tight; }
+  [data-portal="student"] .fee-demand + .fee-demand { @apply border-t border-border pt-5; }
+  [data-portal="student"] .fee-demand > h3 { @apply text-lg font-bold; }
+
+  [data-portal="student"] .library-section > :is(header, h2) {
+    @apply border-b border-border pb-3;
+  }
+  [data-portal="student"] .library-section .academic-card { @apply content-start gap-3; }
+  [data-portal="student"] .library-section .academic-grid { @apply items-stretch; }
+  [data-portal="student"] .library-section .academic-grid h3 { @apply text-lg tracking-tight; }
+  [data-portal="student"] .library-copies {
+    @apply w-fit rounded-full bg-tile px-3 py-1 text-xs font-semibold text-primary-pressed;
+  }
+  [data-portal="student"] .transport-assignment { @apply w-full max-w-3xl; }
+  [data-portal="student"] .transport-details {
+    @apply grid-cols-1 gap-x-6 gap-y-5 border-t border-border pt-5 sm:grid-cols-2;
+  }
+  [data-portal="student"] .transport-details > div { @apply bg-transparent p-0; }
+
+  [data-portal="student"] .service-compose {
+    @apply min-h-11 justify-center rounded-control bg-primary px-4 py-2 font-bold text-primary-foreground hover:bg-primary-pressed;
+    transition: background-color var(--transition);
+  }
+  [data-portal="student"] .service-tabs {
+    @apply w-fit max-w-full gap-1 rounded-full border border-border bg-card p-1;
+  }
+  [data-portal="student"] .service-tabs a {
+    @apply min-h-11 rounded-full px-4 py-2 font-semibold text-muted-foreground hover:bg-tile hover:text-primary-pressed;
+  }
+  [data-portal="student"] .service-tabs a[aria-current="page"] { @apply bg-active text-primary-pressed; }
+  [data-portal="student"] .service-list-row { @apply min-w-0 gap-x-4 gap-y-2 py-4; overflow-wrap: anywhere; }
+  [data-portal="student"] .service-list-row:first-child { @apply pt-0; }
+  [data-portal="student"] .service-list-row:last-child { @apply pb-0; }
+  [data-portal="student"] .service-list-row .portal-icon-tile { @apply self-start; }
+  [data-portal="student"] .service-form { @apply mx-auto w-full max-w-2xl; }
+  @media (max-width: 39.99rem) {
+    [data-portal="student"] .service-list-row:has(> :nth-child(3)) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    [data-portal="student"] .service-list-row > :nth-child(3) { @apply col-start-2 justify-self-start; }
+    [data-portal="student"] .library-section form, [data-portal="student"] .library-section form > div { @apply min-w-0 max-w-full; }
+  }
+}

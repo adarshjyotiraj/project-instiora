@@ -1,11 +1,11 @@
 import type { AuthUser } from "@instiora/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bell, CircleAlert, Clock3, Megaphone, Wallet } from "lucide-react";
+import { Bell, ChevronRight, CircleAlert, Clock3, Megaphone, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { LoadState, PageHeading, Pagination } from "./academic-ui";
 import { errorMessage } from "./auth-api";
-import { Button, ErrorNotice, linkClass, StatusChip } from "./controls";
+import { Button, EmptyState, ErrorNotice, linkClass, StatusChip } from "./controls";
 import { notificationKey, notificationRequest, useNotifications } from "./notification-api";
 import { PortalTooltip } from "./primitives";
 import type { PortalPage, PortalPageProps } from "./workspace";
@@ -54,20 +54,20 @@ function NotificationCenter({ user }: PortalPageProps) {
       {read.isError && <ErrorNotice>{errorMessage(read.error, "Could not update notifications.")}</ErrorNotice>}
       {result && (
         <section className="academic-card" aria-label="Notification list">
-          {result.items.length === 0 ? <p className="academic-empty">You have no notifications yet.</p> : (
+          {result.items.length === 0 ? <EmptyState icon={Bell}>You have no notifications yet.</EmptyState> : (
             <ul className="divide-y divide-border">
               {result.items.map(({ id, kind, href, title, body, createdAt, readAt }) => {
                 const Icon = kindIcon[kind] ?? Bell;
                 return (
-                  <li key={id} className="flex flex-wrap items-start gap-3 py-4">
+                  <li key={id} className="service-list-row flex flex-wrap items-start gap-3 py-4">
                     <span className="academic-section-icon"><Icon size={19} aria-hidden="true" /></span>
-                    <div className="min-w-48 flex-1">
+                    <div className="min-w-0 flex-1">
                       <p className="break-words font-semibold">{title} {!readAt && <StatusChip status="Unread" />}</p>
                       {body && <p className="mt-1 break-words text-sm text-muted-foreground">{body}</p>}
                       <time dateTime={createdAt} className="mt-1 block text-xs text-muted-foreground">{notificationDate.format(new Date(createdAt))}</time>
                       {isLocalPage(href) && <Link className={`${linkClass} academic-link mt-1`} to={href} onClick={() => {
                         if (!readAt && !read.isPending) read.mutate(id);
-                      }}>View details<span className="sr-only"> for {title}</span></Link>}
+                      }}>View details<span className="sr-only"> for {title}</span><ChevronRight className="size-4" aria-hidden="true" /></Link>}
                     </div>
                     {!readAt && <Button variant="outline" aria-label={`Mark ${title} as read`} disabled={read.isPending}
                       onClick={() => read.mutate(id)}>Mark as read</Button>}

@@ -138,12 +138,17 @@ export function Card({ className, ...props }: ComponentProps<"div">) {
   return <div {...props} className={cn("portal-card", className)} />;
 }
 
-export function Metric({ label, value, detail }: { label: string; value: ReactNode; detail?: ReactNode }) {
+export function Metric({ label, value, detail, icon: Icon }: {
+  label: string; value: ReactNode; detail?: ReactNode; icon?: LucideIcon;
+}) {
   return (
-    <Card className="p-4 sm:p-5">
-      <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
-      <dd className="mt-2 text-3xl font-bold tabular-nums tracking-tight">{value}</dd>
-      {detail && <dd className="mt-1 text-sm text-muted-foreground">{detail}</dd>}
+    <Card className="relative p-4 sm:p-5">
+      <dt className={cn("text-sm font-medium text-muted-foreground", Icon && "pl-14")}>
+        {Icon && <span className="portal-icon-tile absolute left-4 top-4 sm:left-5 sm:top-5"><Icon aria-hidden="true" /></span>}
+        {label}
+      </dt>
+      <dd className={cn("mt-2 text-3xl font-bold tabular-nums tracking-tight", Icon && "pl-14")}>{value}</dd>
+      {detail && <dd className={cn("mt-1 text-sm text-muted-foreground", Icon && "mt-2 pl-14")}>{detail}</dd>}
     </Card>
   );
 }

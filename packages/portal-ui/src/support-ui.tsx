@@ -1,9 +1,10 @@
 import { supportBodyLimit, supportSubjectLimit, type AcademicPage, type AuthUser, type SupportActor, type SupportReply } from "@instiora/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MessagesSquare } from "lucide-react";
 import { useDeferredValue, useId, useState, type FormEvent, type ReactNode } from "react";
 import { LoadState, Pagination } from "./academic-ui";
 import { academicRequest, errorMessage, type ApiRequestOptions } from "./auth-api";
-import { Button, ErrorNotice, InputField } from "./controls";
+import { Button, EmptyState, ErrorNotice, InputField, TextAreaField } from "./controls";
 
 export const supportKey = (user: AuthUser) => ["support", user.id, user.role] as const;
 
@@ -66,14 +67,8 @@ export function ThreadForm({ children, submitLabel, busy, error, disabled, onSub
 }
 
 function SupportTextarea({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const id = useId();
-  return (
-    <div className="grid gap-2">
-      <label className="text-sm font-medium" htmlFor={id}>{label}</label>
-      <textarea id={id} className="academic-input min-h-28 w-full" rows={4} maxLength={supportBodyLimit} required
-        value={value} onChange={(event) => onChange(event.target.value)} />
-    </div>
-  );
+  return <TextAreaField label={label} className="min-h-28" rows={4} maxLength={supportBodyLimit} required
+    value={value} onChange={(event) => onChange(event.target.value)} />;
 }
 
 export function SupportDirectory({ user, endpoint, label, value, onChange, allowClear }: {
@@ -134,7 +129,7 @@ export function ThreadReplies({ user, endpoint, replies, canReply, onPage }: {
   return (
     <section className="academic-card" aria-label="Replies">
       <h2 className="text-lg font-semibold">Replies</h2>
-      {replies.items.length === 0 ? <p className="academic-empty">No replies yet.</p> : (
+      {replies.items.length === 0 ? <EmptyState icon={MessagesSquare}>No replies yet.</EmptyState> : (
         <ul className="divide-y divide-border">
           {replies.items.map(({ id, author, body: message, createdAt }) => (
             <li key={id} className="grid gap-2 py-3">

@@ -1,6 +1,6 @@
 import { type AcademicTeacherDashboard, type AuthUser, type QrAttendanceReceipt, type QrAttendanceSession, type QrAttendanceState } from "@instiora/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { QrCode } from "lucide-react";
+import { Camera, CameraOff, CheckCheck, QrCode, ScanLine, Square } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useState } from "react";
 import { formatDate, LoadState, PageHeading, Pagination, useAcademicQuery } from "./academic-ui";
 import { academicRequest, errorMessage } from "./auth-api";
@@ -134,25 +134,31 @@ function StudentQrAttendance({ user }: PortalPageProps) {
     setScanning(true);
   }
 
+  const PreviewIcon = cameraError ? CameraOff : scan.data ? CheckCheck : QrCode;
   return (
-    <div className="grid gap-5">
+    <div className="academic-page">
       <PageHeading title="QR attendance" description="Scan the current attendance code on your teacher’s screen." />
-      <section className="academic-card">
-        <h2>Attendance scanner</h2>
-        {!scanning && !scan.isPending && !scan.data && !scan.error && !cameraError && <StatusNotice>Camera is off.</StatusNotice>}
-        {cameraError && <ErrorNotice>{cameraError}</ErrorNotice>}
-        {scan.error && <ErrorNotice>{errorMessage(scan.error, "Could not save your attendance. Try scanning again.")}</ErrorNotice>}
-        {scan.isPending && <StatusNotice>Saving your attendance…</StatusNotice>}
-        {scan.data && <StatusNotice>Marked present for {scan.data.subjectName} on {formatDate(scan.data.date)}.</StatusNotice>}
-        {scanning && (
-          <Suspense fallback={<StatusNotice>Loading the scanner…</StatusNotice>}>
-            <CameraScanner onDecode={onDecode} onError={onCameraError} />
-          </Suspense>
-        )}
+      <section className="academic-card student-qr-card">
+        <h2 className="student-learning-heading"><span className="portal-icon-tile"><ScanLine aria-hidden="true" /></span>Attendance scanner</h2>
+        <div className="student-qr-screen" data-error={Boolean(cameraError || scan.error)} data-success={Boolean(scan.data)}>
+          {scanning ? (
+            <Suspense fallback={<StatusNotice loading>Loading the scanner…</StatusNotice>}>
+              <CameraScanner onDecode={onDecode} onError={onCameraError} />
+            </Suspense>
+          ) : <div className="student-qr-message">
+            <span className="student-qr-symbol" aria-hidden="true"><PreviewIcon /></span>
+            {!scan.isPending && !scan.data && !scan.error && !cameraError && <p role="status">Camera is off.</p>}
+            {cameraError && <p role="alert">{cameraError}</p>}
+            {scan.error && <p role="alert">{errorMessage(scan.error, "Could not save your attendance. Try scanning again.")}</p>}
+            {scan.isPending && <StatusNotice loading>Saving your attendance…</StatusNotice>}
+            {scan.data && <p role="status">Marked present for {scan.data.subjectName} on {formatDate(scan.data.date)}.</p>}
+          </div>}
+          <div className="student-qr-guides" aria-hidden="true"><i /><i /><i /><i /></div>
+        </div>
         <div>
           {scanning
-            ? <Button variant="outline" onClick={() => setScanning(false)}>Stop camera</Button>
-            : <Button disabled={scan.isPending} onClick={openCamera}>{scan.data || scan.error || cameraError ? "Scan again" : "Open camera"}</Button>}
+            ? <Button variant="outline" onClick={() => setScanning(false)}><Square aria-hidden="true" className="size-4" />Stop camera</Button>
+            : <Button disabled={scan.isPending} onClick={openCamera}><Camera aria-hidden="true" className="size-4" />{scan.data || scan.error || cameraError ? "Scan again" : "Open camera"}</Button>}
         </div>
       </section>
     </div>

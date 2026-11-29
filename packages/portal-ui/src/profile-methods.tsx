@@ -3,6 +3,7 @@ import {
   oidcProviderNames, reauthenticatePasswordSchema, type AuthUser, type OidcProviderName, type SignInMethodName,
 } from "@instiora/shared";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Fingerprint, KeyRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -85,20 +86,27 @@ export function ProfileMethods({ portal, user, onSession }: { portal: Portal; us
   return (
     <>
       <section className="academic-card" aria-labelledby="sign-in-methods-heading">
-        <h2 id="sign-in-methods-heading" tabIndex={-1}>Sign-in methods</h2>
+        <h2 id="sign-in-methods-heading" tabIndex={-1} className="campus-card-title">
+          {portal === "student" && <span className="portal-icon-tile"><Fingerprint aria-hidden="true" /></span>}Sign-in methods
+        </h2>
         {callback === "failed" && <ErrorNotice>{callbackMessages.failed}</ErrorNotice>}
         {callback && callback !== "failed" && <StatusNotice>{callbackMessages[callback]}</StatusNotice>}
         <LoadState busy={methods.isPending} error={methods.error} onRetry={() => void methods.refetch()} label="your sign-in methods" />
         <LoadState busy={options.isPending} error={options.error} onRetry={() => void options.refetch()} label="available providers" />
         {data && (
           <>
-            <ul className="divide-y divide-border" aria-label="Linked sign-in methods">
+            <ul className="campus-sign-in-methods divide-y divide-border" aria-label="Linked sign-in methods">
               {data.methods.map(({ provider, email, enabled }) => (
                 <li key={provider} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <span className="font-medium">{methodLabels[provider]}</span>
-                    <span className="ml-2 text-sm text-muted-foreground">{enabled ? "Enabled" : "Disabled"}</span>
-                    {email && <p className="break-words text-sm text-muted-foreground">{email}</p>}
+                  <div className="campus-method-details min-w-0">
+                    {portal === "student" && <span className="portal-icon-tile" aria-hidden="true">
+                      {provider === "password" ? <KeyRound /> : <span className="portal-provider-logo" data-provider={provider} />}
+                    </span>}
+                    <div className="min-w-0">
+                      <span className="font-medium">{methodLabels[provider]}</span>
+                      <span className="campus-method-status ml-2 text-sm text-muted-foreground" data-enabled={enabled}>{enabled ? "Enabled" : "Disabled"}</span>
+                      {email && <p className="break-words text-sm text-muted-foreground">{email}</p>}
+                    </div>
                   </div>
                   {canRemove(provider) && (
                     <Button variant="outline" disabled={busy || !data.reauthenticated} onClick={() => {

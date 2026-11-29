@@ -1,9 +1,10 @@
 import type { AcademicPage, AuthUser, SupportActor, SupportInboxEvent, SupportInboxItem, SupportMessageDetail, SupportMessageSummary } from "@instiora/shared";
+import { ChevronRight, Inbox, Mail, MailOpen, MessageCircle, PenLine } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { LoadState, PageHeading, Pagination } from "./academic-ui";
 import { errorMessage } from "./auth-api";
-import { Button, ErrorNotice, linkClass, StatusChip } from "./controls";
+import { Button, EmptyState, ErrorNotice, linkClass, StatusChip } from "./controls";
 import { SupportDirectory, SupportTime, ThreadBody, ThreadForm, ThreadReplies, supportRequest, useSupportMutation, useSupportQuery } from "./support-ui";
 import type { PortalPageProps } from "./workspace";
 
@@ -25,11 +26,12 @@ function Received({ user }: { user: AuthUser }) {
       {markRead.isError && <ErrorNotice>{errorMessage(markRead.error, "Could not mark this item as read.")}</ErrorNotice>}
       {result && (
         <>
-          {result.items.length === 0 ? <p className="academic-empty">You have no received items.</p> : (
+          {result.items.length === 0 ? <EmptyState icon={Inbox}>You have no received items.</EmptyState> : (
             <ul className="divide-y divide-border">
               {result.items.map(({ id, targetId, subject, event, kind, readAt, createdAt }) => (
-                <li className="flex flex-wrap items-center justify-between gap-3 py-3" key={id}>
-                  <div className="grid min-w-0 gap-1">
+                <li className="service-list-row flex flex-wrap items-center gap-3 py-3" key={id}>
+                  <span className="portal-icon-tile">{readAt ? <MailOpen aria-hidden="true" /> : <Mail aria-hidden="true" />}</span>
+                  <div className="grid min-w-0 flex-1 gap-1">
                     <span className="text-sm text-muted-foreground">{eventLabels[event]}</span>
                     <Link className={`${linkClass} break-words`} to={kind === "grievance" ? `/help-desk?ticket=${targetId}` : `/inbox?message=${targetId}`}
                       onClick={() => { if (!readAt) markRead.mutate(id); }}>{subject}</Link>
@@ -62,15 +64,18 @@ function Conversations({ user }: { user: AuthUser }) {
       <LoadState busy={conversations.isPending} error={conversations.error} onRetry={() => void conversations.refetch()} label="conversations" />
       {result && (
         <>
-          {result.items.length === 0 ? <p className="academic-empty">You have no conversations.</p> : (
+          {result.items.length === 0 ? <EmptyState icon={MessageCircle}>You have no conversations.</EmptyState> : (
             <ul className="divide-y divide-border">
               {result.items.map(({ id, subject, sender, recipient, updatedAt }) => {
                 const outgoing = sender.id === user.id;
                 return (
-                  <li className="grid gap-1 py-3" key={id}>
-                    <Link className={`${linkClass} break-words`} to={`/inbox?message=${id}`}>{subject}</Link>
-                    <span className="break-words text-sm text-muted-foreground">{outgoing ? `To ${recipient.displayName}` : `From ${sender.displayName}`}</span>
-                    <SupportTime value={updatedAt} />
+                  <li className="service-list-row flex items-center gap-3 py-3" key={id}>
+                    <span className="portal-icon-tile"><MessageCircle aria-hidden="true" /></span>
+                    <div className="grid min-w-0 flex-1 gap-1">
+                      <Link className={`${linkClass} break-words`} to={`/inbox?message=${id}`}>{subject}<ChevronRight className="service-chevron" aria-hidden="true" /></Link>
+                      <span className="break-words text-sm text-muted-foreground">{outgoing ? `To ${recipient.displayName}` : `From ${sender.displayName}`}</span>
+                      <SupportTime value={updatedAt} />
+                    </div>
                   </li>
                 );
               })}
@@ -89,7 +94,7 @@ function Compose({ user }: { user: AuthUser }) {
   const send = useSupportMutation(user, (body: { subject: string; body: string; recipientId: string }) =>
     supportRequest<SupportMessageSummary>(user, "/messages", { method: "POST", body }));
   return (
-    <section className="academic-card" aria-label="New message">
+    <section className="academic-card service-form" aria-label="New message">
       <ThreadForm submitLabel="Send message" busy={send.isPending} disabled={!recipient} error={send.error}
         onCancel={() => void navigate("/inbox?view=conversations")}
         onSubmit={(message) => {
@@ -136,8 +141,8 @@ export function SupportInbox({ user }: PortalPageProps) {
 
   return (
     <div className="academic-page">
-      <PageHeading title="Inbox" action={!composing && <Link className="academic-link" to="/inbox?view=compose">New message</Link>} />
-      <nav className="flex flex-wrap gap-2" aria-label="Inbox views">
+      <PageHeading title="Inbox" action={!composing && <Link className="academic-link service-compose" to="/inbox?view=compose"><PenLine className="size-4" aria-hidden="true" />New message</Link>} />
+      <nav className="service-tabs flex flex-wrap gap-2" aria-label="Inbox views">
         <Link to="/inbox" className="academic-link aria-[current=page]:border-primary" aria-current={receiving ? "page" : undefined}>Received</Link>
         <Link to="/inbox?view=conversations" className="academic-link aria-[current=page]:border-primary" aria-current={viewingConversations ? "page" : undefined}>Conversations</Link>
       </nav>
